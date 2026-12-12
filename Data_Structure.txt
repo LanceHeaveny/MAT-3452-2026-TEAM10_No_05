@@ -1,0 +1,66 @@
+hrm_saas/
+├── app/
+│   ├── common/                     # Thành viên 1 phụ trách (Dùng chung toàn hệ thống)
+│   │   ├── auth.php                # Middleware kiểm tra session, phân quyền & check status DB mỗi request
+│   │   ├── db.php                  # Kết nối PDO MySQL
+│   │   ├── define.php              # Hằng số: chức danh, cấp bậc, loại hợp đồng, loại nghỉ, múi giờ
+│   │   ├── helper.php              # Validate chung, upload/xóa ảnh, format ngày giờ, tính công/phép
+│   │   └── mail.php                # Hàm gửi email kích hoạt, reset mật khẩu, mời nhân viên
+│   │
+│   ├── controllers/                # Xử lý logic nghiệp vụ (chia theo 3 thành viên)
+│   │   ├── auth/                   # [TV1] No1, No3, No4, No13
+│   │   │   ├── login.php           # Xử lý đăng nhập gộp 3 vai trò & đăng xuất
+│   │   │   ├── forgot_password.php # Quên mật khẩu HR (bật cờ reset_requested)
+│   │   │   ├── register.php        # Đăng ký HR + Công ty (3 bước: nhập -> xác nhận -> hoàn tất)
+│   │   │   ├── activate.php        # Kích hoạt email HR qua token
+│   │   │   └── set_password.php    # [TV2] No13: Nhân viên đặt/đổi mật khẩu qua token
+│   │   │
+│   │   ├── admin/                  # [TV1] Cụm chức năng Admin
+│   │   │   ├── home.php            # No1: Trang chủ Admin
+│   │   │   └── users.php           # No2: Tìm kiếm, khóa/mở khóa, xóa, reset mật khẩu HR
+│   │   │
+│   │   ├── hr/                     # Cụm chức năng HR (Tách nhỏ để TV2 & TV3 không đụng file)
+│   │   │   ├── home.php            # [TV1] No1: Trang chủ HR
+│   │   │   ├── profile.php         # [TV2] No5: Hồ sơ & đổi mật khẩu HR
+│   │   │   ├── company.php         # [TV2] No6: Cấu hình công ty
+│   │   │   ├── departments.php     # [TV2] No7: Quản lý phòng ban
+│   │   │   ├── employees.php       # [TV2] No8, No9, No10: Tìm kiếm, đăng ký (3 bước), sửa NV
+│   │   │   ├── attendances.php     # [TV3] No11: Bảng công tháng & popup sửa công
+│   │   │   └── leaves.php          # [TV3] No12: Duyệt / từ chối đơn nghỉ phép
+│   │   │
+│   │   └── employee/               # Cụm chức năng Nhân viên
+│   │       ├── home.php            # [TV1 + TV3] No1: Trang chủ NV (nhúng chấm công nhanh + phép tồn)
+│   │       ├── attendance.php      # [TV3] No14: Check-in / Check-out & lịch sử chấm công
+│   │       ├── leaves.php          # [TV3] No15, No16: Đơn của tôi, hủy đơn & tạo đơn nghỉ phép
+│   │       └── profile.php         # [TV2] No17: Hồ sơ cá nhân & đổi mật khẩu NV
+│   │
+│   └── views/                      # Giao diện HTML/PHP (Cấu trúc đối xứng với controllers)
+│       ├── layouts/                # [TV1] Khung giao diện chung
+│       │   ├── header.php          # Thanh điều hướng theo vai trò, dropdown avatar/logout
+│       │   ├── footer.php          # Footer & modal popup xem ảnh cỡ lớn dùng chung
+│       │   └── guest_header.php    # Layout cho trang Login, Đăng ký, Quên/Đặt mật khẩu
+│       ├── auth/                   # login.php, forgot_password.php, register_input.php, register_confirm.php, register_done.php, set_password.php
+│       ├── admin/                  # home.php, users.php
+│       ├── hr/                     # home.php, profile.php, company.php, departments.php, employee_list.php, employee_add.php, employee_edit.php, attendance_month.php, leave_approve.php
+│       └── employee/               # home.php, attendance.php, leave_list.php, leave_create.php, profile.php
+│
+├── batch/
+│   └── cleanup_unverified.php      # [TV1] Cronjob chạy mỗi giờ xóa user status = 0 quá 24h
+│
+├── database/
+│   ├── schema.sql                  # [TV1] Tạo 9 bảng + khóa ngoại + index UNIQUE
+│   └── seed.sql                    # [TV1] Dữ liệu mẫu: tài khoản admins, bảng skills
+│
+├── web/                            # Public Root (DocumentRoot trỏ vào thư mục này)
+│   ├── index.php                   # Router điều hướng request theo URL / action
+│   ├── avatar/                     # Thư mục lưu ảnh đại diện upload (thêm .gitignore giữ thư mục trống)
+│   └── assets/
+│       ├── css/
+│       │   └── style.css           # Style chuẩn từ file No5_quan_ly_nhan_su_hrm.html
+│       ├── js/
+│       │   └── app.js              # Xử lý dropdown header, popup xem ảnh lớn, confirm dialog, popup sửa công/duyệt đơn
+│       └── img/
+│           └── default_avatar.png  # Ảnh đại diện mặc định khi user/admin/NV chưa có ảnh
+│
+├── .env.example                    # Cấu hình mẫu DB, SMTP gửi mail, Base URL
+└── README.md                       # Hướng dẫn cài đặt, chạy cronjob & quy tắc Git cho nhóm
