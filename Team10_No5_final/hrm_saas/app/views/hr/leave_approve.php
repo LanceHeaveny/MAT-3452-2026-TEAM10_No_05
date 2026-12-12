@@ -1,0 +1,2 @@
+<?php
+// Leave approval view.

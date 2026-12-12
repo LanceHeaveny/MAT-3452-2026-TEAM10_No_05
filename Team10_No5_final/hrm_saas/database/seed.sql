@@ -1,0 +1,1 @@
+-- Sample admin accounts and skills.

@@ -1,0 +1,2 @@
+<?php
+// Department management controller.

@@ -1,0 +1,1 @@
+-- HRM SaaS database schema: tables, foreign keys, and unique indexes.

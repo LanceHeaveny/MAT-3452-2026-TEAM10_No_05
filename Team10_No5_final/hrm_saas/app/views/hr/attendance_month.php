@@ -1,0 +1,2 @@
+<?php
+// Monthly attendance view.
