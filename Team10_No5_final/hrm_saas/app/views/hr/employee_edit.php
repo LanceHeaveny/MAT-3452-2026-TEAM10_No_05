@@ -1,2 +1,0 @@
-<?php
-// Employee editing view.

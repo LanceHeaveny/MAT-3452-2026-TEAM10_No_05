@@ -1,2 +1,0 @@
-<?php
-// Registration completion view.

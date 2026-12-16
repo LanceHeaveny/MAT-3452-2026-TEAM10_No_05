@@ -1,2 +1,0 @@
-<?php
-// Employee profile view.

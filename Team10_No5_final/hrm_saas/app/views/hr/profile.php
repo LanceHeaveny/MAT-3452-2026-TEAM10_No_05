@@ -1,2 +1,0 @@
-<?php
-// HR profile view.

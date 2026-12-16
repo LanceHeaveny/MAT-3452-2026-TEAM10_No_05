@@ -1,2 +1,0 @@
-<?php
-// Department management view.

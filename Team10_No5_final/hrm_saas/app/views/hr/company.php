@@ -1,2 +1,0 @@
-<?php
-// Company settings view.

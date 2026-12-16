@@ -1,2 +1,0 @@
-<?php
-// Password setup view.
