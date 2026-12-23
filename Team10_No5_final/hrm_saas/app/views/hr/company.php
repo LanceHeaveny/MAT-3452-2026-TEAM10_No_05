@@ -15,6 +15,9 @@ $weekdays = [1 => 'Thứ Hai', 2 => 'Thứ Ba', 3 => 'Thứ Tư', 4 => 'Thứ N�
             <label class="full-width">Địa chỉ<input name="address" maxlength="255" value="<?= e($company['address'] ?? '') ?>"></label>
             <label>Giờ bắt đầu<input type="time" name="work_start" required value="<?= e(substr((string) $company['work_start'], 0, 5)) ?>"></label>
             <label>Giờ kết thúc<input type="time" name="work_end" required value="<?= e(substr((string) $company['work_end'], 0, 5)) ?>"></label>
+            <label>Bắt đầu nghỉ trưa<input type="time" name="lunch_start" required value="<?= e(substr((string) $company['lunch_start'], 0, 5)) ?>"></label>
+            <label>Kết thúc nghỉ trưa<input type="time" name="lunch_end" required value="<?= e(substr((string) $company['lunch_end'], 0, 5)) ?>"></label>
+            <label>Cho phép đi muộn (phút)<input type="number" name="late_grace_minutes" min="0" max="180" required value="<?= e((string) $company['late_grace_minutes']) ?>"></label>
             <label>Nghỉ giữa ca (phút)<input type="number" name="break_minutes" min="0" max="480" required value="<?= e((string) $company['break_minutes']) ?>"></label>
             <label>Phép năm (ngày)<input type="number" name="annual_leave_days" min="0" max="365" step="0.5" required value="<?= e((string) $company['annual_leave_days']) ?>"></label>
             <fieldset class="full-width"><legend>Ngày làm việc</legend>

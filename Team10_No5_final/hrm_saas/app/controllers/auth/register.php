@@ -7,6 +7,7 @@ $step = (string) ($_GET['step'] ?? 'input');
 if ($method === 'POST') {
     $step = postValue('step');
     if ($step === 'input') {
+        unset($_SESSION['registration']);
         $registration = [
             'company_name' => trim(postValue('company_name')),
             'company_code' => strtoupper(trim(postValue('company_code'))),
@@ -26,17 +27,30 @@ if ($method === 'POST') {
         if (!filter_var($registration['email'], FILTER_VALIDATE_EMAIL) || strlen($registration['email']) > 190) {
             $errors[] = 'Email không hợp lệ.';
         }
-        if (strlen($password) < 12 || strlen($password) > 4096) {
-            $errors[] = 'Mật khẩu phải có ít nhất 12 ký tự.';
+        if (mb_strlen($password) < 12 || strlen($password) > 72 || str_contains($password, "\0")) {
+            $errors[] = 'Mật khẩu phải có ít nhất 12 ký tự và tối đa 72 byte.';
+        }
+        if (!$errors && (one('SELECT id FROM admins WHERE email=? LIMIT 1', [$registration['email']])
+            || one('SELECT id FROM users WHERE email=? LIMIT 1', [$registration['email']]))) {
+            $errors[] = 'Email đã được đăng ký. Vui lòng dùng email khác.';
         }
         if (!$errors) {
-            $_SESSION['registration'] = $registration + ['password_hash' => password_hash($password, PASSWORD_DEFAULT)];
+            $_SESSION['registration'] = $registration + [
+                'password_hash' => password_hash($password, PASSWORD_DEFAULT),
+                'nonce' => bin2hex(random_bytes(16)),
+                'deadline' => time() + 1200,
+            ];
+            $registration = $_SESSION['registration'];
             $step = 'confirm';
         }
     } elseif ($step === 'confirm') {
-        $registration = $_SESSION['registration'] ?? [];
-        if (!$registration || empty($registration['password_hash'])) {
+        $nonce = $registration['nonce'] ?? null;
+        $deadline = $registration['deadline'] ?? null;
+        if (empty($registration['password_hash']) || !is_string($nonce)
+            || !is_int($deadline) || $deadline <= time()
+            || !hash_equals($nonce, postValue('nonce'))) {
             $errors[] = 'Phiên đăng ký đã hết hạn. Vui lòng nhập lại thông tin.';
+            unset($_SESSION['registration']);
             $step = 'input';
         } else {
             $pdo = db();

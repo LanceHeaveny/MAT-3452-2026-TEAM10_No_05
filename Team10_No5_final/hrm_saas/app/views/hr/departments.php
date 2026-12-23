@@ -20,6 +20,7 @@ $renderDepartment = function (array $department, int $depth = 0) use (&$renderDe
             <div>
                 <strong><?= e($department['name']) ?></strong>
                 <span class="muted"><?= e($department['code']) ?> · <?= (int) $department['employee_count'] ?> nhân viên</span>
+                <span class="subline">Trưởng phòng: <?= e($department['manager_name'] ?: 'Chưa phân công') ?><?= $department['manager_code'] ? ' · ' . e($department['manager_code']) : '' ?></span>
                 <?php if ($department['description']): ?>
                     <p class="department-description"><?= e($department['description']) ?></p>
                 <?php endif; ?>
@@ -90,6 +91,16 @@ $renderDepartment = function (array $department, int $depth = 0) use (&$renderDe
                                 <?= e($option['name']) ?> (<?= e($option['code']) ?>)
                             </option>
                         <?php endif; ?>
+                    <?php endforeach; ?>
+                </select>
+            </label>
+            <label>Trưởng phòng
+                <select name="manager_id">
+                    <option value="">Chưa phân công</option>
+                    <?php foreach ($managers as $manager): ?>
+                        <option value="<?= (int) $manager['id'] ?>" <?= (int) ($editing['manager_id'] ?? 0) === (int) $manager['id'] ? 'selected' : '' ?>>
+                            <?= e($manager['last_name'] . ' ' . $manager['first_name'] . ' · ' . $manager['employee_code']) ?>
+                        </option>
                     <?php endforeach; ?>
                 </select>
             </label>

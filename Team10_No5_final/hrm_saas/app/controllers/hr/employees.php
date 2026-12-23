@@ -13,9 +13,39 @@ $routeEmployeeId = $employeeId;
 $departmentsQuery = $pdo->prepare('SELECT id, name, code FROM departments WHERE company_id = :company_id ORDER BY name');
 $departmentsQuery->execute(['company_id' => $companyId]);
 $departments = $departmentsQuery->fetchAll();
+$departmentNames = array_column($departments, 'name', 'id');
+$skillsQuery = $pdo->query('SELECT id, name FROM skills ORDER BY name');
+$skills = $skillsQuery->fetchAll();
+$selectedSkillIds = [];
+$finalCreate = false;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $postAction = $_POST['action'] ?? '';
+    $postAction = is_string($_POST['action'] ?? null) ? $_POST['action'] : '';
+    if ($postAction === 'confirm_create') {
+        $pending = $_SESSION['hr_employee_creation'] ?? null;
+        $confirmationNonce = is_string($_POST['confirmation_nonce'] ?? null)
+            ? $_POST['confirmation_nonce']
+            : '';
+        if (!is_array($pending) || ($pending['company_id'] ?? null) !== $companyId
+            || !is_int($pending['expires_at'] ?? null) || $pending['expires_at'] <= time()
+            || !is_string($pending['nonce'] ?? null) || !hash_equals($pending['nonce'], $confirmationNonce)
+            || !is_array($pending['employee'] ?? null) || !is_array($pending['skill_ids'] ?? null)) {
+            unset($_SESSION['hr_employee_creation']);
+            $errors[] = 'Phiên xác nhận đã hết hạn. Vui lòng nhập lại hồ sơ.';
+            $action = 'add';
+            $postAction = 'invalid_confirm';
+        } else {
+            $_POST = array_merge($_POST, $pending['employee']);
+            $_POST['id'] = '';
+            $_POST['action'] = 'save';
+            $_POST['skill_ids'] = $pending['skill_ids'];
+            $postAction = 'save';
+            $finalCreate = true;
+        }
+    }
+    if ($postAction === 'save' && !$finalCreate && $routeAction === 'add') {
+        unset($_SESSION['hr_employee_creation']);
+    }
     $employeeId = filter_var($_POST['id'] ?? '', FILTER_VALIDATE_INT) ?: 0;
 
     if ($postAction === 'save') {
@@ -44,6 +74,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'manager_id' => filter_var($_POST['manager_id'] ?? '', FILTER_VALIDATE_INT) ?: null,
             'notes' => trim((string) ($_POST['notes'] ?? '')),
         ];
+        $skillInput = $_POST['skill_ids'] ?? [];
+        if (!is_array($skillInput)) {
+            $errors[] = 'Danh sách kỹ năng không hợp lệ.';
+        } else {
+            foreach ($skillInput as $rawSkillId) {
+                if (!is_string($rawSkillId) && !is_int($rawSkillId)) {
+                    $errors[] = 'Danh sách kỹ năng không hợp lệ.';
+                    break;
+                }
+                $skillId = filter_var($rawSkillId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+                if ($skillId === false) {
+                    $errors[] = 'Danh sách kỹ năng không hợp lệ.';
+                    break;
+                }
+                $selectedSkillIds[] = (int) $skillId;
+            }
+            $selectedSkillIds = array_values(array_unique($selectedSkillIds));
+        }
+        if (!$errors && $selectedSkillIds) {
+            $placeholders = implode(',', array_fill(0, count($selectedSkillIds), '?'));
+            $skillCheck = $pdo->prepare('SELECT COUNT(*) FROM skills WHERE id IN ('.$placeholders.')');
+            $skillCheck->execute($selectedSkillIds);
+            if ((int) $skillCheck->fetchColumn() !== count($selectedSkillIds)) {
+                $errors[] = 'Một hoặc nhiều kỹ năng không tồn tại.';
+            }
+        }
 
         if ($employee['employee_code'] === '' || !preg_match('/^[A-Z0-9_-]{2,30}$/', $employee['employee_code'])) {
             $errors[] = 'Mã nhân viên phải dài 2-30 ký tự, chỉ gồm chữ, số, gạch ngang hoặc gạch dưới.';
@@ -162,8 +218,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
 
+        if (!$errors && $employeeId === 0 && !$finalCreate) {
+            $nonce = bin2hex(random_bytes(16));
+            $_SESSION['hr_employee_creation'] = [
+                'company_id' => $companyId,
+                'employee' => $employee,
+                'skill_ids' => $selectedSkillIds,
+                'nonce' => $nonce,
+                'expires_at' => time() + 900,
+            ];
+            require dirname(__DIR__, 2) . '/views/hr/employee_confirm.php';
+            exit;
+        }
+
         if (!$errors) {
             $invitationToken = $employeeId === 0 ? bin2hex(random_bytes(32)) : null;
+            $savedEmployeeId = $employeeId;
             $values = [
                 'company_id' => $companyId,
                 'department_id' => $employee['department_id'],
@@ -225,14 +295,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                          VALUES (:company_id, :department_id, :manager_id, :employee_code, :code, :first_name,
                           :last_name, :name, :work_email, :email, :personal_email, :phone, :address, :birth_date,
                           :gender, :job_title, :employment_type, :employment_status, :hire_date, :hired_at,
-                          :status, :notes, :password_token_hash, DATE_ADD(NOW(), INTERVAL 72 HOUR))'
+                          :status, :notes, :password_token_hash, DATE_ADD(NOW(), INTERVAL 7 DAY))'
                     );
                     $values['password_token_hash'] = hash('sha256', $invitationToken);
                     $statement->execute($values);
+                    $savedEmployeeId = (int) $pdo->lastInsertId();
                     record_employee_status(
                         $pdo,
                         $companyId,
-                        (int) $pdo->lastInsertId(),
+                        $savedEmployeeId,
                         null,
                         $employee['employment_status'],
                         $employee['hire_date'],
@@ -240,7 +311,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     );
                     $successMessage = 'Đã tạo hồ sơ nhân viên.';
                 }
+                $pdo->prepare('DELETE FROM employee_skills WHERE employee_id = ?')
+                    ->execute([$savedEmployeeId]);
+                if ($selectedSkillIds) {
+                    $skillInsert = $pdo->prepare(
+                        'INSERT INTO employee_skills (employee_id, skill_id) VALUES (?, ?)'
+                    );
+                    foreach ($selectedSkillIds as $skillId) {
+                        $skillInsert->execute([$savedEmployeeId, $skillId]);
+                    }
+                }
                 $pdo->commit();
+                if ($employeeId === 0) {
+                    unset($_SESSION['hr_employee_creation']);
+                }
                 if ($employeeId === 0) {
                     sendInvitation($employee['work_email'], $me['company_code'], $invitationToken);
                 }
@@ -263,6 +347,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $action = $employeeId > 0 ? 'edit' : 'add';
+        if ($finalCreate && $errors) {
+            unset($_SESSION['hr_employee_creation']);
+        }
+    } elseif ($postAction === 'invalid_confirm') {
+        $action = 'add';
     } elseif ($postAction === 'resign') {
         if ($routeAction !== 'profile' || $employeeId !== $routeEmployeeId) {
             http_response_code(400);
@@ -314,6 +403,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             redirect('?page=hr/employees&action=profile&id=' . $employeeId);
         }
         $action = 'profile';
+    } elseif ($postAction === 'reset_password') {
+        if ($routeAction !== 'profile' || $employeeId < 1 || $employeeId !== $routeEmployeeId) {
+            http_response_code(400);
+            exit('Thông tin hồ sơ gửi lên không khớp với trang hiện tại.');
+        }
+        $resetEmployee = $pdo->prepare(
+            'SELECT work_email FROM employees
+             WHERE id = :id AND company_id = :company_id AND employment_status <> :resigned'
+        );
+        $resetEmployee->execute([
+            'id' => $employeeId,
+            'company_id' => $companyId,
+            'resigned' => 'resigned',
+        ]);
+        $employeeAccount = $resetEmployee->fetch();
+        if (!$employeeAccount) {
+            $errors[] = 'Không thể gửi liên kết cho nhân viên đã nghỉ việc hoặc không tồn tại.';
+            $action = 'profile';
+        } else {
+            $token = bin2hex(random_bytes(32));
+            $reset = $pdo->prepare(
+                'UPDATE employees SET password_token_hash = ?, password_expires_at = DATE_ADD(NOW(), INTERVAL 7 DAY)
+                 WHERE id = ? AND company_id = ? AND employment_status <> ?'
+            );
+            $reset->execute([hash('sha256', $token), $employeeId, $companyId, 'resigned']);
+            if ($reset->rowCount() !== 1) {
+                $errors[] = 'Không thể cấp liên kết thiết lập mật khẩu.';
+                $action = 'profile';
+            } else {
+                sendEmployeePasswordReset($employeeAccount['work_email'], $me['company_code'], $token);
+                flash('success', 'Đã gửi liên kết thiết lập mật khẩu tới email công việc của nhân viên.');
+                redirect('?page=hr/employees&action=profile&id=' . $employeeId);
+            }
+        }
     } elseif ($postAction === 'rehire') {
         if ($routeAction !== 'profile' || $employeeId !== $routeEmployeeId) {
             http_response_code(400);
@@ -362,6 +485,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 if ($action === 'add' || $action === 'edit') {
+    if ($action === 'add' && $_SERVER['REQUEST_METHOD'] !== 'POST') {
+        $pending = $_SESSION['hr_employee_creation'] ?? null;
+        if (is_array($pending) && ($pending['company_id'] ?? null) === $companyId
+            && is_int($pending['expires_at'] ?? null) && $pending['expires_at'] > time()
+            && is_array($pending['employee'] ?? null) && is_array($pending['skill_ids'] ?? null)) {
+            $employee = $pending['employee'];
+            $selectedSkillIds = array_map('intval', $pending['skill_ids']);
+        } elseif ($pending !== null) {
+            unset($_SESSION['hr_employee_creation']);
+        }
+    }
     if ($employee === null && $action === 'edit') {
         $employeeQuery = $pdo->prepare('SELECT * FROM employees WHERE id = :id AND company_id = :company_id');
         $employeeQuery->execute(['id' => $employeeId, 'company_id' => $companyId]);
@@ -373,6 +507,13 @@ if ($action === 'add' || $action === 'edit') {
     if ($action === 'edit' && !$employee) {
         http_response_code(404);
         exit('Không tìm thấy hồ sơ nhân viên.');
+    }
+    if ($action === 'edit' && $employee && $_SERVER['REQUEST_METHOD'] !== 'POST') {
+        $employeeSkillsQuery = $pdo->prepare(
+            'SELECT skill_id FROM employee_skills WHERE employee_id = :employee_id ORDER BY skill_id'
+        );
+        $employeeSkillsQuery->execute(['employee_id' => $employeeId]);
+        $selectedSkillIds = array_map('intval', $employeeSkillsQuery->fetchAll(PDO::FETCH_COLUMN));
     }
     $managersQuery = $pdo->prepare(
         'SELECT id, employee_code, first_name, last_name, job_title
@@ -429,9 +570,12 @@ if ($action === 'org') {
     exit;
 }
 
-$search = trim((string) ($_GET['q'] ?? ''));
-$statusFilter = (string) ($_GET['status'] ?? '');
-$departmentFilter = filter_var($_GET['department'] ?? '', FILTER_VALIDATE_INT) ?: 0;
+$search = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
+$statusFilter = is_string($_GET['status'] ?? null) ? $_GET['status'] : '';
+$departmentInput = is_string($_GET['department'] ?? null) ? $_GET['department'] : '';
+$departmentFilter = filter_var($departmentInput, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0;
+$skillInput = is_string($_GET['skill'] ?? null) ? $_GET['skill'] : '';
+$skillFilter = filter_var($skillInput, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0;
 $where = ['e.company_id = :company_id'];
 $params = ['company_id' => $companyId];
 if ($search !== '') {
@@ -452,9 +596,20 @@ if ($departmentFilter > 0) {
     $where[] = 'e.department_id = :department';
     $params['department'] = $departmentFilter;
 }
+if ($skillFilter > 0) {
+    $where[] = 'EXISTS (
+        SELECT 1 FROM employee_skills es
+        WHERE es.employee_id = e.id AND es.skill_id = :skill_id
+    )';
+    $params['skill_id'] = $skillFilter;
+}
 $listQuery = $pdo->prepare(
     'SELECT e.id, e.employee_code, e.first_name, e.last_name, e.work_email, e.job_title,
-            e.employment_status, e.hire_date, d.name AS department_name
+            e.employment_status, e.hire_date, e.avatar, d.name AS department_name,
+            (SELECT GROUP_CONCAT(s.name ORDER BY s.name SEPARATOR ", ")
+             FROM employee_skills es
+             JOIN skills s ON s.id = es.skill_id
+             WHERE es.employee_id = e.id) AS skill_names
      FROM employees e
      LEFT JOIN departments d ON d.id = e.department_id AND d.company_id = e.company_id
      WHERE ' . implode(' AND ', $where) . '

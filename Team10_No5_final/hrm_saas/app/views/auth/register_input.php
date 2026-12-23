@@ -7,6 +7,6 @@
     <label>Mã công ty<input name="company_code" maxlength="32" required value="<?= e($registration['company_code'] ?? '') ?>" autocomplete="organization"></label>
     <label>Họ tên HR<input name="name" maxlength="120" required value="<?= e($registration['name'] ?? '') ?>"></label>
     <label>Email<input type="email" name="email" maxlength="190" required value="<?= e($registration['email'] ?? '') ?>"></label>
-    <label>Mật khẩu<input type="password" name="password" minlength="12" maxlength="4096" required autocomplete="new-password"></label>
+    <label>Mật khẩu<input type="password" name="password" minlength="12" maxlength="72" required autocomplete="new-password"></label>
     <button class="primary">Tiếp tục</button>
 </form>

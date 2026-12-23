@@ -44,20 +44,52 @@ if ($method === 'POST') {
     }
 }
 
-$search = trim((string) ($_GET['q'] ?? ''));
+$search = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
+if (mb_strlen($search) > 190) {
+    $search = mb_substr($search, 0, 190);
+}
+$statusFilter = in_array($_GET['status'] ?? '', ['0', '1', '2'], true)
+    ? $_GET['status']
+    : '';
+$resetFilter = in_array($_GET['reset'] ?? '', ['0', '1'], true)
+    ? $_GET['reset']
+    : '';
+$pageInput = is_string($_GET['p'] ?? null) ? $_GET['p'] : '1';
+$pageValue = filter_var($pageInput, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+$page = $pageValue === false ? 1 : $pageValue;
+$from = ' FROM users u JOIN companies c ON c.id=u.company_id WHERE 1=1';
 $params = [];
-$where = '';
 if ($search !== '') {
-    $where = 'WHERE u.name LIKE ? OR u.email LIKE ? OR c.name LIKE ? OR c.code LIKE ?';
-    $like = '%'.$search.'%';
+    $like = '%'.strtr($search, ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
+    $from .= " AND (u.name LIKE ? ESCAPE '!' OR u.email LIKE ? ESCAPE '!'
+                 OR c.name LIKE ? ESCAPE '!' OR c.code LIKE ? ESCAPE '!')";
     $params = [$like, $like, $like, $like];
 }
+if ($statusFilter !== '') {
+    $from .= ' AND u.status=?';
+    $params[] = (int) $statusFilter;
+}
+if ($resetFilter !== '') {
+    $from .= ' AND u.reset_requested=?';
+    $params[] = (int) $resetFilter;
+}
+$count = one('SELECT COUNT(*) AS total'.$from, $params);
+$total = (int) ($count['total'] ?? 0);
+$pages = max(1, (int) ceil($total / 15));
+$page = min($page, $pages);
 $users = many(
     'SELECT u.id,u.name,u.email,u.status,u.reset_requested,u.created_at,c.name company_name,c.code company_code
-     FROM users u JOIN companies c ON c.id=u.company_id '.$where.'
-     ORDER BY u.created_at DESC,u.id DESC',
+     '.$from.' ORDER BY u.created_at DESC,u.id DESC LIMIT 15 OFFSET '.(($page - 1) * 15),
     $params
 );
+$paginationUrl = static function (int $targetPage) use ($search, $statusFilter, $resetFilter): string {
+    return url('admin/users').'&'.http_build_query([
+        'q' => $search,
+        'status' => $statusFilter,
+        'reset' => $resetFilter,
+        'p' => $targetPage,
+    ]);
+};
 require ROOT.'/app/views/layouts/header.php';
 require ROOT.'/app/views/admin/users.php';
 require ROOT.'/app/views/layouts/footer.php';

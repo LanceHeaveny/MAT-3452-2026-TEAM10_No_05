@@ -49,6 +49,16 @@ $statusLabels = ['probation' => 'Thử việc', 'active' => 'Đang làm việc',
                 </label>
                 <label>Ngày nhận việc <span class="required">*</span><input type="date" name="hire_date" required value="<?= e($value('hire_date', date('Y-m-d'))) ?>"></label>
             </div>
+            <fieldset class="full-width">
+                <legend>Kỹ năng</legend>
+                <?php if (!$skills): ?><p class="muted">Chưa có danh mục kỹ năng.</p><?php endif; ?>
+                <?php foreach ($skills as $skill): ?>
+                    <label class="checkbox-label">
+                        <input type="checkbox" name="skill_ids[]" value="<?= (int) $skill['id'] ?>" <?= in_array((int) $skill['id'], $selectedSkillIds, true) ? 'checked' : '' ?>>
+                        <?= e($skill['name']) ?>
+                    </label>
+                <?php endforeach; ?>
+            </fieldset>
         </div>
         <div class="form-section">
             <h3>Thông tin cá nhân</h3>

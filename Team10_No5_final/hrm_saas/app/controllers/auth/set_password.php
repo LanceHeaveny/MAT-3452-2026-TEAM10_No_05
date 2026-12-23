@@ -34,8 +34,8 @@ if (!preg_match('/^[a-f0-9]{64}$/D', $token)) {
 if ($method === 'POST' && $employee) {
     $password = postValue('password');
     $confirm = postValue('password_confirm');
-    if (strlen($password) < 12 || strlen($password) > 4096) {
-        $error = 'Mật khẩu phải có ít nhất 12 ký tự.';
+    if (strlen($password) < 12 || strlen($password) > 72 || str_contains($password, "\0")) {
+        $error = 'Mật khẩu phải có ít nhất 12 ký tự và tối đa 72 byte.';
     } elseif (!hash_equals($password, $confirm)) {
         $error = 'Mật khẩu xác nhận không khớp.';
     } else {

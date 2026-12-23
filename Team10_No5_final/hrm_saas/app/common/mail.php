@@ -48,7 +48,11 @@ function sendActivation(string $to,string $token): void
 }
 function sendInvitation(string $to,string $code,string $token): void
 {
-    sendMail($to,'Mời tham gia HRM',"Mã công ty $code\nLiên kết có hiệu lực 72 giờ.\nĐặt mật khẩu tại ".mailLink('set_password',$token));
+    sendMail($to,'Mời tham gia HRM',"Mã công ty $code\nLiên kết có hiệu lực 7 ngày.\nĐặt mật khẩu tại ".mailLink('set_password',$token));
+}
+function sendEmployeePasswordReset(string $to,string $code,string $token): void
+{
+    sendMail($to,'Đặt lại mật khẩu HRM',"Mã công ty $code\nLiên kết có hiệu lực 7 ngày.\nĐặt mật khẩu mới tại ".mailLink('set_password',$token));
 }
 function sendReset(string $to,string $temporaryPassword): void
 {

@@ -7,7 +7,7 @@ if (!preg_match('/^[a-f0-9]{64}$/D', $token)) {
 } else {
     $statement = db()->prepare(
         'UPDATE users SET status=1, activation_token_hash=NULL, activation_expires_at=NULL
-         WHERE activation_token_hash=? AND activation_expires_at>=NOW() AND status=0'
+         WHERE activation_token_hash=? AND activation_expires_at>NOW() AND status=0'
     );
     $statement->execute([hash('sha256', $token)]);
     if ($statement->rowCount() === 1) {

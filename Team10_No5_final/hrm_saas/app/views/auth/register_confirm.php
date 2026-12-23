@@ -8,6 +8,7 @@
 <form method="post" action="<?= e(url('register')) ?>">
     <?= csrfField() ?>
     <input type="hidden" name="step" value="confirm">
+    <input type="hidden" name="nonce" value="<?= e($registration['nonce'] ?? '') ?>">
     <button class="primary">Tạo tài khoản</button>
 </form>
 <a href="<?= e(url('register')) ?>">Nhập lại thông tin</a>

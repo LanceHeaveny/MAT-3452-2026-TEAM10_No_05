@@ -788,6 +788,41 @@ article strong {
     margin-top: 4px;
 }
 
+.employee-list-identity {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.employee-list-avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    object-fit: cover;
+    vertical-align: middle;
+}
+
+.pagination {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin-top: 14px;
+    padding: 12px 4px;
+    color: var(--muted);
+}
+
+.pagination span {
+    margin-right: auto;
+}
+
+.pagination a {
+    padding: 6px 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+}
+
 .table-wrap {
     max-width: 100%;
     overflow-x: auto;

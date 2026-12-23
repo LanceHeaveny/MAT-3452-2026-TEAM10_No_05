@@ -20,10 +20,16 @@ CREATE TABLE companies (
   phone VARCHAR(25),
   work_start TIME NOT NULL DEFAULT '08:00:00',
   work_end TIME NOT NULL DEFAULT '17:00:00',
+  lunch_start TIME NOT NULL DEFAULT '12:00:00',
+  lunch_end TIME NOT NULL DEFAULT '13:00:00',
+  late_grace_minutes SMALLINT UNSIGNED NOT NULL DEFAULT 0,
   break_minutes SMALLINT UNSIGNED NOT NULL DEFAULT 60,
   annual_leave_days DECIMAL(5,1) NOT NULL DEFAULT 12,
   working_days VARCHAR(13) NOT NULL DEFAULT '1,2,3,4,5',
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT chk_companies_lunch_schedule
+    CHECK (lunch_start >= work_start AND lunch_end <= work_end AND lunch_end > lunch_start),
+  CONSTRAINT chk_companies_late_grace CHECK (late_grace_minutes <= 180)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE users (
@@ -49,6 +55,7 @@ CREATE TABLE departments (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   company_id BIGINT UNSIGNED NOT NULL,
   parent_id BIGINT UNSIGNED NULL,
+  manager_id BIGINT UNSIGNED NULL,
   name VARCHAR(120) NOT NULL,
   code VARCHAR(30) NOT NULL,
   description VARCHAR(2000),
@@ -104,6 +111,10 @@ CREATE TABLE employees (
   INDEX (company_id, employment_status),
   INDEX (company_id, last_name, first_name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+ALTER TABLE departments
+  ADD CONSTRAINT fk_departments_manager
+  FOREIGN KEY (company_id, manager_id) REFERENCES employees(company_id, id);
 
 CREATE TABLE employee_status_history (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -185,16 +196,20 @@ END //
 CREATE TRIGGER trg_companies_bi BEFORE INSERT ON companies
 FOR EACH ROW
 BEGIN
-  IF NEW.work_end <= NEW.work_start OR NEW.annual_leave_days < 0 THEN
-    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Invalid companies work hours or annual_leave_days';
+  IF NEW.work_end <= NEW.work_start OR NEW.annual_leave_days < 0
+     OR NEW.lunch_start < NEW.work_start OR NEW.lunch_end > NEW.work_end
+     OR NEW.lunch_end <= NEW.lunch_start OR NEW.late_grace_minutes > 180 THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Invalid companies work, lunch, or grace settings';
   END IF;
 END //
 
 CREATE TRIGGER trg_companies_bu BEFORE UPDATE ON companies
 FOR EACH ROW
 BEGIN
-  IF NEW.work_end <= NEW.work_start OR NEW.annual_leave_days < 0 THEN
-    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Invalid companies work hours or annual_leave_days';
+  IF NEW.work_end <= NEW.work_start OR NEW.annual_leave_days < 0
+     OR NEW.lunch_start < NEW.work_start OR NEW.lunch_end > NEW.work_end
+     OR NEW.lunch_end <= NEW.lunch_start OR NEW.late_grace_minutes > 180 THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Invalid companies work, lunch, or grace settings';
   END IF;
 END //
 

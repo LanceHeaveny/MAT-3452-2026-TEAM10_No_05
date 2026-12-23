@@ -21,11 +21,14 @@
 
 ### Nâng cấp database hiện có
 
-Sao lưu trước khi chạy bất kỳ migration nào. Migration không tự phát hiện phiên bản và chỉ được chạy một lần:
+Sao lưu trước khi chạy migration. Không chạy tất cả các file `migrate_` theo thứ tự tên: mỗi file dành cho một trạng thái schema cụ thể, không tự phát hiện phiên bản và chỉ được chạy một lần:
 
-- Database theo schema cũ: xác minh cấu trúc trước, sau đó chạy `database/migrate_legacy.sql`.
-- Database đã dùng schema hiện tại nhưng thiếu các index nghỉ phép: chạy `database/migrate_query_indexes.sql`, rồi `database/migrate_annual_leave_index.sql`.
+- Database theo schema cũ: chỉ sau khi xác minh cấu trúc, chạy `database/dự phòng khi schema lỗi/migrate_legacy.sql`.
+- Database đã dùng schema hiện tại nhưng thiếu các index nghỉ phép: chạy `database/dự phòng khi schema lỗi/migrate_query_indexes.sql`, rồi `database/dự phòng khi schema lỗi/migrate_annual_leave_index.sql`.
+- Database đã dùng schema hiện tại trước các tính năng No6/No7: chạy `database/migrate_hr_features.sql` một lần để thêm giờ nghỉ trưa, phút đi muộn cho phép và trưởng phòng.
 - Cài mới đã có các index trên trong `database/schema.sql`; không chạy lại migration index.
+
+Vì vậy, chỉ chạy `migrate_hr_features.sql` nếu database đã có schema hiện tại nhưng chưa có các cột No6/No7. Database cài mới bằng `database/schema.sql` không cần migration này; database schema cũ cần nâng cấp theo đúng migration tương ứng trước.
 
 Schema hiện tại có **10 bảng**: `admins`, `companies`, `users`, `departments`, `employees`, `employee_status_history`, `skills`, `employee_skills`, `attendances`, `leaves`. Con số này khác ghi chú “9 bảng” trong `core.txt`; cần cập nhật tài liệu phân công/schema chuẩn của nhóm để tránh hiểu nhầm.
 
@@ -60,14 +63,14 @@ Trạng thái dưới đây dựa trên code hiện có, không dựa riêng và
 
 | Hạng mục | Trạng thái | Đối chiếu code |
 |---|---|---|
-| Hồ sơ HR (No5) | Một phần | Sửa tên, số điện thoại và ảnh đại diện được; chưa có đổi mật khẩu tại màn hình hồ sơ. |
-| Cấu hình công ty (No6) | Một phần | Có giờ bắt đầu/kết thúc, `break_minutes`, quỹ phép năm mặc định và ngày làm theo `companies.working_days`; mã công ty không sửa được tại màn hình này. Chưa có giờ bắt đầu/kết thúc nghỉ trưa hoặc số phút đi muộn cho phép. |
-| Phòng ban (No7) | Một phần | CRUD có kiểm tra cùng công ty, hỗ trợ cây phòng ban và chặn xóa phòng ban đang được dùng. Chưa có trưởng phòng riêng. `employees.manager_id` hiện là quản lý trực tiếp của nhân viên, không phải `departments.manager_id`. |
-| Tìm kiếm nhân viên (No8) | Một phần | Có tìm theo tên/mã/email/chức danh và lọc phòng ban/trạng thái; chưa lọc kỹ năng và chưa hiển thị avatar nhân viên trong danh sách. |
-| Tạo nhân viên (No9) | Một phần | Có tạo hồ sơ và gửi email thiết lập mật khẩu; form hiện lưu trực tiếp, chưa có bước xác nhận và chưa gán `employee_skills`. Hạn link mời đã được chỉnh thành 72 giờ. |
-| Sửa hồ sơ/vòng đời nhân viên (No10) | Một phần | Có sửa thông tin, quản lý trạng thái, ghi lịch sử, ghi nhận nghỉ việc và tiếp nhận lại. Chưa có nút HR gửi link đặt lại mật khẩu cho nhân viên. |
-| Đặt mật khẩu nhân viên (No13) | Một phần | Có trang token không cần đăng nhập, token một lần; hạn token tạo mới là 72 giờ. Chưa có luồng HR cấp lại token cho nhân viên đã quên mật khẩu. |
-| Hồ sơ nhân viên (No17) | Một phần | Nhân viên sửa email cá nhân, điện thoại, địa chỉ, ngày sinh, giới tính, ảnh đại diện và đổi mật khẩu. Thông tin công việc chỉ hiển thị tóm tắt, không phải bộ hồ sơ chỉ đọc đầy đủ. |
+| Hồ sơ HR (No5) | Đã có | Sửa tên, số điện thoại, ảnh đại diện và đổi mật khẩu bằng cách xác minh mật khẩu hiện tại. |
+| Cấu hình công ty (No6) | Đã có | Cấu hình giờ làm, giờ nghỉ trưa, `late_grace_minutes` (0–180), nghỉ giữa ca, quỹ phép năm và ngày làm việc. Mã công ty được giữ cố định làm định danh. |
+| Phòng ban (No7) | Đã có | CRUD có kiểm tra cùng công ty, hỗ trợ cây phòng ban, trưởng phòng riêng và chặn xóa phòng ban đang được dùng. `employees.manager_id` vẫn là quản lý trực tiếp của từng nhân viên. |
+| Tìm kiếm nhân viên (No8) | Đã có | Tìm theo tên/mã/email/chức danh, lọc phòng ban/trạng thái/kỹ năng và hiển thị avatar cùng danh sách kỹ năng. |
+| Tạo nhân viên (No9) | Đã có | Nhập, xác nhận và hoàn tất; kỹ năng được lưu cùng hồ sơ trong transaction. Link thiết lập mật khẩu có hạn 7 ngày. |
+| Sửa hồ sơ/vòng đời nhân viên (No10) | Đã có | Sửa thông tin, quản lý trạng thái, ghi lịch sử, ghi nhận nghỉ việc/tiếp nhận lại và gửi lại link thiết lập mật khẩu cho nhân viên chưa nghỉ việc. |
+| Đặt mật khẩu nhân viên (No13) | Đã có | Link một lần có hạn 7 ngày dùng cho thiết lập ban đầu và HR cấp lại link khi cần. |
+| Hồ sơ nhân viên (No17) | Đã có | Nhân viên sửa thông tin cá nhân/ảnh/mật khẩu và xem đầy đủ thông tin công việc ở chế độ chỉ đọc. |
 
 ### 3. Nguyễn Khánh Toàn — Chấm công và nghỉ phép
 
@@ -86,9 +89,10 @@ Các quyết định này phản ánh schema tương thích hiện tại; không
 - Dùng `companies.working_days` (không phải `work_days`), giá trị ngày ISO 1–7.
 - Dùng bảng `leaves`; loại nghỉ là chuỗi `annual`, `sick`, `unpaid`, `other`; trạng thái là `pending`, `approved`, `rejected`, `cancelled`.
 - Dùng `companies.annual_leave_days` làm quỹ mặc định. Đơn phép năm đang chờ duyệt và đã duyệt đều tính vào phần giữ chỗ.
+- Dùng `companies.lunch_start`, `lunch_end` và `late_grace_minutes` cho cấu hình No6; bảng công No11/No14 hiện chưa tính phút nghỉ trưa hoặc đi muộn từ các cấu hình này.
 - Chấm công chỉ tính gross minutes từ giờ vào/ra. `break_minutes` không đủ để tính chính xác phần giao với nghỉ trưa.
 - Dùng `reviewed_at`/`review_note`; chưa có `approved_by`, `approved_at`, `reject_reason` riêng. Hủy đơn chỉ áp dụng cho trạng thái pending.
-- Chưa có `late_grace_minutes`, giờ nghỉ trưa, IP chấm công, phút muộn/sớm/làm việc, audit sửa công, `half_day` sáng/chiều hoặc quỹ phép riêng từng nhân viên.
+- Chưa có IP chấm công, phút muộn/sớm/làm việc, audit sửa công, `half_day` sáng/chiều hoặc quỹ phép riêng từng nhân viên.
 
 
 ## Kiểm thử và vận hành

@@ -5,14 +5,29 @@ $employeeId = employeeId();
 $errors = [];
 $success = flash('success');
 $employee = one(
-    'SELECT employee_code,first_name,last_name,work_email,job_title,personal_email,phone,address,birth_date AS date_of_birth,gender,password_hash,avatar
-     FROM employees WHERE id=? AND company_id=? AND employment_status<>"resigned"',
+    'SELECT e.employee_code,e.first_name,e.last_name,e.work_email,e.job_title,e.personal_email,
+            e.phone,e.address,e.birth_date AS date_of_birth,e.gender,e.password_hash,e.avatar,
+            e.employment_type,e.employment_status,e.hire_date,e.resignation_date,
+            c.name AS company_name,d.name AS department_name,
+            CONCAT(m.last_name," ",m.first_name) AS manager_name
+     FROM employees e
+     JOIN companies c ON c.id=e.company_id
+     LEFT JOIN departments d ON d.id=e.department_id AND d.company_id=e.company_id
+     LEFT JOIN employees m ON m.id=e.manager_id AND m.company_id=e.company_id
+     WHERE e.id=? AND e.company_id=? AND e.employment_status<>"resigned"',
     [$employeeId, $companyId]
 );
 if (!$employee) {
     http_response_code(404);
     exit('Không tìm thấy hồ sơ nhân viên đang hoạt động.');
 }
+$employeeSkillsQuery = $pdo->prepare(
+    'SELECT s.name FROM employee_skills es
+     JOIN skills s ON s.id=es.skill_id
+     WHERE es.employee_id=? ORDER BY s.name'
+);
+$employeeSkillsQuery->execute([$employeeId]);
+$employeeSkills = $employeeSkillsQuery->fetchAll(PDO::FETCH_COLUMN);
 
 if ($method === 'POST') {
     $personalEmail = strtolower(trim(postValue('personal_email')));
@@ -46,8 +61,8 @@ if ($method === 'POST') {
         if (!$employee['password_hash'] || !password_verify($currentPassword, $employee['password_hash'])) {
             $errors[] = 'Mật khẩu hiện tại không chính xác.';
         }
-        if (strlen($newPassword) < 12 || strlen($newPassword) > 4096) {
-            $errors[] = 'Mật khẩu mới phải có ít nhất 12 ký tự.';
+        if (strlen($newPassword) < 12 || strlen($newPassword) > 72 || str_contains($newPassword, "\0")) {
+            $errors[] = 'Mật khẩu mới phải có ít nhất 12 ký tự và tối đa 72 byte.';
         }
         if (!hash_equals($newPassword, $passwordConfirm)) {
             $errors[] = 'Mật khẩu xác nhận không khớp.';

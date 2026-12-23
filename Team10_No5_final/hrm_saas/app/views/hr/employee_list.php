@@ -40,8 +40,18 @@ $statusLabels = [
                 <?php endforeach; ?>
             </select>
         </label>
+        <label>Kỹ năng
+            <select name="skill">
+                <option value="">Tất cả</option>
+                <?php foreach ($skills as $skill): ?>
+                    <option value="<?= (int) $skill['id'] ?>" <?= $skillFilter === (int) $skill['id'] ? 'selected' : '' ?>>
+                        <?= e($skill['name']) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </label>
         <button class="button button-light" type="submit">Lọc</button>
-        <?php if ($search !== '' || $statusFilter !== '' || $departmentFilter > 0): ?><a class="button button-text" href="?page=hr/employees">Xóa bộ lọc</a><?php endif; ?>
+        <?php if ($search !== '' || $statusFilter !== '' || $departmentFilter > 0 || $skillFilter > 0): ?><a class="button button-text" href="?page=hr/employees">Xóa bộ lọc</a><?php endif; ?>
     </form>
     <div class="table-wrap">
         <table>
@@ -51,9 +61,13 @@ $statusLabels = [
                 <tr>
                     <td>
                         <a class="employee-name" href="?page=hr/employees&amp;action=profile&amp;id=<?= (int) $row['id'] ?>">
-                            <?= e($row['last_name'] . ' ' . $row['first_name']) ?>
+                            <span class="employee-list-identity">
+                                <img class="employee-list-avatar" src="<?= e(avatarUrl($row['avatar'] ?? null)) ?>" alt="">
+                                <span><?= e($row['last_name'] . ' ' . $row['first_name']) ?></span>
+                            </span>
                         </a>
                         <span class="subline"><?= e($row['employee_code']) ?> · <?= e($row['work_email']) ?></span>
+                        <?php if ($row['skill_names']): ?><span class="subline">Kỹ năng: <?= e($row['skill_names']) ?></span><?php endif; ?>
                     </td>
                     <td><?= e($row['job_title']) ?></td>
                     <td><?= e($row['department_name'] ?: 'Chưa phân phòng ban') ?></td>

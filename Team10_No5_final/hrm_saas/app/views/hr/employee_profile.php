@@ -15,6 +15,12 @@ $typeLabels = ['full_time' => 'Toàn thời gian', 'part_time' => 'Bán thời g
         </div>
         <div class="profile-actions">
             <?php if ($employee['employment_status'] !== 'resigned'): ?>
+                <form method="post" action="?page=hr/employees&amp;action=profile&amp;id=<?= (int) $employee['id'] ?>" data-confirm="Gửi liên kết thiết lập mật khẩu mới tới email công việc của nhân viên?">
+                    <?= csrfField() ?>
+                    <input type="hidden" name="action" value="reset_password">
+                    <input type="hidden" name="id" value="<?= (int) $employee['id'] ?>">
+                    <button class="button button-light" type="submit">Gửi lại link đặt mật khẩu</button>
+                </form>
                 <a class="button button-light" href="?page=hr/employees&amp;action=edit&amp;id=<?= (int) $employee['id'] ?>">Chỉnh sửa</a>
             <?php endif; ?>
             <a class="button button-text" href="?page=hr/employees">Quay lại danh sách</a>

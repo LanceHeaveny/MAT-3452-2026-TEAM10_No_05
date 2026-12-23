@@ -8,6 +8,21 @@ $pageTitle = 'Quản lý tài khoản HR';
     <form class="filter-bar" method="get" action="">
         <input type="hidden" name="action" value="admin/users">
         <label>Tìm tài khoản<input type="search" name="q" value="<?= e($search) ?>" placeholder="Email, tên hoặc công ty"></label>
+        <label>Trạng thái
+            <select name="status">
+                <option value="">Tất cả</option>
+                <option value="0" <?= $statusFilter === '0' ? 'selected' : '' ?>>Chờ xác minh</option>
+                <option value="1" <?= $statusFilter === '1' ? 'selected' : '' ?>>Hoạt động</option>
+                <option value="2" <?= $statusFilter === '2' ? 'selected' : '' ?>>Đã khóa</option>
+            </select>
+        </label>
+        <label>Yêu cầu đặt lại
+            <select name="reset">
+                <option value="">Tất cả</option>
+                <option value="1" <?= $resetFilter === '1' ? 'selected' : '' ?>>Có yêu cầu</option>
+                <option value="0" <?= $resetFilter === '0' ? 'selected' : '' ?>>Không có</option>
+            </select>
+        </label>
         <button class="button button-light" type="submit">Tìm</button>
     </form>
     <div class="table-wrap">
@@ -39,5 +54,10 @@ $pageTitle = 'Quản lý tài khoản HR';
             <?php if (!$users): ?><tr><td class="empty-cell" colspan="5">Không tìm thấy tài khoản.</td></tr><?php endif; ?>
             </tbody>
         </table>
+    </div>
+    <div class="pagination">
+        <span><?= (int) $total ?> tài khoản · Trang <?= (int) $page ?>/<?= (int) $pages ?></span>
+        <?php if ($page > 1): ?><a href="<?= e($paginationUrl($page - 1)) ?>">Trang trước</a><?php endif; ?>
+        <?php if ($page < $pages): ?><a href="<?= e($paginationUrl($page + 1)) ?>">Trang sau</a><?php endif; ?>
     </div>
 </section>
