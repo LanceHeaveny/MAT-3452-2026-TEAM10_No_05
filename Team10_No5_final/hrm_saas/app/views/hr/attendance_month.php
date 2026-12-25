@@ -1,37 +1,11 @@
-<?php $pageTitle = 'Bảng chấm công'; ?>
-<section class="card">
-    <div class="card-heading"><div><h2>Bảng chấm công</h2><p class="muted">Tra cứu và hiệu chỉnh bản ghi trong công ty.</p></div></div>
-    <?php if ($success): ?><div class="notice notice-success"><?= e($success) ?></div><?php endif; ?>
-    <?php if ($errors): ?><div class="notice notice-error"><ul><?php foreach ($errors as $error): ?><li><?= e($error) ?></li><?php endforeach; ?></ul></div><?php endif; ?>
-    <form class="filter-bar" method="get" action="">
-        <input type="hidden" name="page" value="hr/attendances">
-        <label>Tháng<input type="month" name="month" value="<?= e($month) ?>"></label>
-        <button class="button button-light">Xem</button>
-    </form>
-    <div class="table-wrap"><table>
-        <thead><tr><th>Ngày</th><th>Nhân viên</th><th>Giờ vào</th><th>Giờ ra</th><th>Thời lượng thô</th><th>Ghi chú</th><th></th></tr></thead>
-        <tbody>
-        <?php foreach ($records as $record): ?>
-            <?php $formId = 'attendance-' . (int) $record['id']; ?>
-            <tr>
-                <td><?= e(displayDate($record['work_date'])) ?></td>
-                <td><?= e($record['last_name'].' '.$record['first_name']) ?><span class="subline"><?= e($record['employee_code']) ?></span></td>
-                <td><label class="sr-only" for="<?= e($formId) ?>-check-in">Giờ vào</label><input id="<?= e($formId) ?>-check-in" form="<?= e($formId) ?>" type="datetime-local" name="check_in" required value="<?= e(date('Y-m-d\TH:i', strtotime($record['check_in']))) ?>"></td>
-                <td><label class="sr-only" for="<?= e($formId) ?>-check-out">Giờ ra</label><input id="<?= e($formId) ?>-check-out" form="<?= e($formId) ?>" type="datetime-local" name="check_out" value="<?= $record['check_out'] ? e(date('Y-m-d\TH:i', strtotime($record['check_out']))) : '' ?>"></td>
-                <td><?= $record['gross_minutes'] !== null ? e((string) $record['gross_minutes']) . ' phút' : '—' ?></td>
-                <td><label class="sr-only" for="<?= e($formId) ?>-note">Ghi chú</label><input id="<?= e($formId) ?>-note" form="<?= e($formId) ?>" name="note" maxlength="500" value="<?= e($record['note'] ?? '') ?>"></td>
-                <td>
-                    <form id="<?= e($formId) ?>" method="post" action="<?= e(url('hr/attendances')) ?>">
-                        <?= csrfField() ?>
-                        <input type="hidden" name="id" value="<?= (int) $record['id'] ?>">
-                        <input type="hidden" name="month" value="<?= e($month) ?>">
-                        <button class="button button-light button-small">Lưu</button>
-                    </form>
-                </td>
-            </tr>
-        <?php endforeach; ?>
-        <?php if (!$records): ?><tr><td class="empty-cell" colspan="7">Chưa có dữ liệu chấm công trong tháng này.</td></tr><?php endif; ?>
-        </tbody>
-    </table></div>
-    <p class="attendance-note muted">Thời lượng thô chỉ là chênh lệch giờ vào/ra; chưa trừ nghỉ giữa ca và chưa tính muộn/về sớm.</p>
-</section>
+<?php require ROOT.'/app/views/tv3/start.php'; ?>
+<section class="card"><h2>Chấm công &gt; Bảng công tháng</h2>
+<form method="get" class="tv3-filters"><input type="hidden" name="action" value="hr/attendances"><label>Tháng<input type="month" name="month" required max="<?= e(date('Y-m')) ?>" value="<?= e($month) ?>"></label><label>Phòng ban<select name="department"><option value="">Tất cả</option><?php foreach($departments as $d): ?><option value="<?= (int)$d['id'] ?>" <?= $department===(string)$d['id']?'selected':'' ?>><?= e($d['name']) ?></option><?php endforeach; ?></select></label><label>Từ khóa<input name="keyword" value="<?= e($keyword) ?>" placeholder="Mã hoặc tên"></label><button class="button button-primary">Xem</button><a class="button button-light" href="<?= e(tv3Url('hr/attendances',$filters+['export'=>'csv'])) ?>">Export CSV</a></form>
+<p><?= $total ?> nhân viên · Trang <?= $p ?>/<?= $pages ?></p>
+<div class="tv3-scroll"><table class="tv3-grid"><thead><tr><th class="tv3-fixed">Mã / Họ và tên</th><?php foreach($dates as $date): ?><th class="<?= tv3Working($date,$company)?'':'tv3-off' ?>"><?= (int)substr($date,-2) ?><br><?= e(['','T2','T3','T4','T5','T6','T7','CN'][(int)date('N',strtotime($date))]) ?></th><?php endforeach; ?><?php foreach(['Công','Muộn','Sớm','Phép','KL','Vắng'] as $h): ?><th><?= e($h) ?></th><?php endforeach; ?></tr></thead><tbody>
+<?php foreach($rows as $r): $emp=$r['employee']; ?><tr><td class="tv3-fixed"><strong><?= e(tv3Code($emp)) ?></strong><br><?= e(tv3Name($emp)) ?><br><span class="tv3-muted"><?= e($emp['department_name']??'') ?></span></td><?php foreach($r['cells'] as $date=>$cell): $a=$cell['attendance'];$allowed=$date<=date('Y-m-d')&&tv3EmploymentPeriod($date,$date,$emp);$detail=tv3Name($emp).' · '.displayDate($date).' · Vào: '.tv3Time($a['check_in']??null).' · Ra: '.tv3Time($a['check_out']??null).' · IP vào: '.($a['check_in_ip']??'—').' · IP ra: '.($a['check_out_ip']??'—').' · Muộn: '.($a['late_minutes']??0).' phút · Sớm: '.($a['early_minutes']??0).' phút · Làm: '.($a['work_minutes']??0).' phút · '.$cell['note'].(!empty($a['edited_by'])?' · HR #'.$a['edited_by'].' · Cập nhật: '.($a['edited_at']??''):''); ?><td class="<?= $cell['working']?'':'tv3-off' ?>"><?php if($allowed): ?><button type="button" class="tv3-cell" data-tv3-dialog="tv3-edit" data-date="<?= e($date) ?>" data-work-date="<?= e($date) ?>" data-employee-id="<?= (int)$emp['id'] ?>" data-check-in="<?= e(isset($a['check_in'])?substr($a['check_in'],11):'') ?>" data-check-out="<?= e(isset($a['check_out'])?substr($a['check_out'],11):'') ?>" data-detail="<?= e($detail) ?>" title="<?= e($detail) ?>" aria-label="Sửa công <?= e(tv3Name($emp).' '.$date) ?>"><?= e($cell['symbol']?:' ') ?></button><?php endif; ?></td><?php endforeach; ?><?php foreach(['work','late','early','paid','unpaid','absent'] as $key): ?><td><?= e(tv3Num($r['tot'][$key])) ?></td><?php endforeach; ?></tr><?php endforeach; ?>
+<?php if(!$rows): ?><tr><td colspan="<?= count($dates)+7 ?>">Không có nhân viên phù hợp.</td></tr><?php endif; ?></tbody></table></div>
+<p class="tv3-legend">✓ Đủ công · M Muộn · S Sớm · MS Muộn và sớm · • Đang làm · T Thiếu giờ ra · P Phép có lương · ½P Nửa ngày · KL Không lương · ½KL Nửa ngày không lương · V Vắng · nền xám: ngoài ngày làm việc. Bấm ô ngày để sửa công.</p>
+<div class="tv3-page"><?php if($p>1): ?><a href="<?= e(tv3Url('hr/attendances',array_replace($filters,['p'=>$p-1]))) ?>">Trang trước</a><?php endif; ?><?php if($p<$pages): ?><a href="<?= e(tv3Url('hr/attendances',array_replace($filters,['p'=>$p+1]))) ?>">Trang sau</a><?php endif; ?></div>
+<dialog id="tv3-edit"><h3>Chi tiết / Sửa công</h3><p data-tv3-detail></p><form class="tv3-stack" method="post" data-tv3-ajax action="<?= e(tv3Url('hr/attendances',$filters)) ?>"><?= csrfField() ?><input type="hidden" name="operation" value="edit"><input type="hidden" name="employee_id"><input type="hidden" name="work_date"><label>Giờ vào<input type="time" step="1" required name="check_in"></label><label>Giờ ra<input type="time" step="1" name="check_out"></label><label>Lý do sửa<textarea name="edited_reason" required maxlength="255"></textarea></label><div class="tv3-actions"><button class="button button-primary">Lưu</button><button type="button" class="button button-light" data-tv3-close>Đóng</button></div></form></dialog>
+</section><?php require ROOT.'/app/views/tv3/end.php'; ?>

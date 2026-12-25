@@ -1,0 +1,222 @@
+.tv3 {
+    font-size: 14px;
+    line-height: 1.45;
+}
+
+.tv3 h2,
+.tv3 h3 {
+    margin: 0 0 12px;
+}
+
+.tv3 .tv3-filters {
+    display: flex;
+    gap: 12px;
+    align-items: end;
+    flex-wrap: wrap;
+    margin: 12px 0;
+}
+
+.tv3 label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.tv3 input,
+.tv3 select,
+.tv3 textarea {
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: 7px;
+    border: 1px solid #aab2bf;
+    border-radius: 4px;
+    font: inherit;
+}
+
+.tv3 .tv3-scroll {
+    overflow: auto;
+    max-width: 100%;
+}
+
+.tv3 table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 13px;
+}
+
+.tv3 th,
+.tv3 td {
+    border: 1px solid #dce1e7;
+    padding: 7px;
+    text-align: left;
+    vertical-align: middle;
+}
+
+.tv3 th {
+    background: #edf2f7;
+    white-space: nowrap;
+}
+
+.tv3 .tv3-off {
+    background: #e9ebee;
+    color: #626a76;
+}
+
+.tv3 .tv3-grid td,
+.tv3 .tv3-grid th {
+    text-align: center;
+    white-space: nowrap;
+}
+
+.tv3 .tv3-grid .tv3-fixed {
+    position: sticky;
+    left: 0;
+    background: #fff;
+    z-index: 1;
+    text-align: left;
+    min-width: 150px;
+}
+
+.tv3 .tv3-grid th.tv3-fixed {
+    background: #edf2f7;
+}
+
+.tv3 .tv3-cell {
+    padding: 3px 5px;
+    min-width: 32px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+    font-weight: bold;
+}
+
+.tv3 .tv3-cell:hover {
+    outline: 1px solid #46678c;
+}
+
+.tv3 .tv3-stats {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin: 12px 0;
+}
+
+.tv3 .tv3-stat {
+    border: 1px solid #dce1e7;
+    border-radius: 6px;
+    padding: 10px;
+    min-width: 115px;
+    flex: 1;
+}
+
+.tv3 .tv3-stat strong {
+    display: block;
+    font-size: 21px;
+}
+
+.tv3 .tv3-error,
+.tv3 .tv3-success {
+    padding: 9px 12px;
+    margin: 8px 0;
+    border: 1px solid;
+    border-radius: 4px;
+}
+
+.tv3 .tv3-error {
+    color: #9b2525;
+    background: #fff4f4;
+}
+
+.tv3 .tv3-success {
+    color: #215d3b;
+    background: #eef9f1;
+}
+
+.tv3 dialog {
+    max-width: min(520px, 90vw);
+    border: 1px solid #b0b8c0;
+    border-radius: 8px;
+    padding: 20px;
+}
+
+.tv3 dialog::backdrop {
+    background: #0006;
+}
+
+.tv3 .tv3-stack {
+    display: grid;
+    gap: 12px;
+    max-width: 650px;
+}
+
+.tv3 .tv3-actions,
+.tv3 .tv3-half-choices {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-top: 8px;
+}
+
+.tv3 .tv3-half-choices label {
+    flex-direction: row;
+    margin-right: 12px;
+}
+
+.tv3 .tv3-bad {
+    color: #b42318;
+}
+
+.tv3 .tv3-muted {
+    color: #646d78;
+}
+
+.tv3 .tv3-status {
+    font-weight: bold;
+}
+
+.tv3 .tv3-pending {
+    color: #875700;
+}
+
+.tv3 .tv3-approved {
+    color: #21633d;
+}
+
+.tv3 .tv3-rejected {
+    color: #a12626;
+}
+
+.tv3 .tv3-clock {
+    font-size: 32px;
+    font-variant-numeric: tabular-nums;
+}
+
+.tv3 .tv3-legend {
+    margin: 10px 0;
+    color: #4c5563;
+}
+
+.tv3 .button {
+    cursor: pointer;
+}
+
+.tv3 .tv3-page {
+    margin: 10px 0;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+}
+
+.tv3 dl {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 8px 16px;
+}
+
+.tv3 dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}

@@ -1,32 +1,7 @@
-<?php $pageTitle = 'Chấm công'; ?>
-<section class="card">
-    <div class="card-heading"><div><h2>Chấm công hôm nay</h2><p class="muted"><?= e(displayDate($today)) ?></p></div></div>
-    <?php if ($success): ?><div class="notice notice-success"><?= e($success) ?></div><?php endif; ?>
-    <?php if ($errors): ?><div class="notice notice-error"><ul><?php foreach ($errors as $error): ?><li><?= e($error) ?></li><?php endforeach; ?></ul></div><?php endif; ?>
-    <?php if (!$todayRecord): ?>
-        <form method="post" action="<?= e(url('employee/attendance')) ?>"><?= csrfField() ?><input type="hidden" name="operation" value="check_in"><button class="button button-primary">Chấm công vào</button></form>
-    <?php elseif (!$todayRecord['check_out']): ?>
-        <p>Giờ vào: <strong><?= e(date('H:i', strtotime($todayRecord['check_in']))) ?></strong></p>
-        <form method="post" action="<?= e(url('employee/attendance')) ?>"><?= csrfField() ?><input type="hidden" name="operation" value="check_out"><button class="button button-primary">Chấm công ra</button></form>
-    <?php else: ?>
-        <p>Đã hoàn tất ngày làm việc: <?= e(date('H:i', strtotime($todayRecord['check_in']))) ?> – <?= e(date('H:i', strtotime($todayRecord['check_out']))) ?></p>
-    <?php endif; ?>
-</section>
-<section class="card">
-    <div class="card-heading"><div><h2>Lịch sử gần đây</h2><p class="muted">Thời lượng thô là chênh lệch giờ vào/ra, chưa trừ nghỉ giữa ca.</p></div></div>
-    <div class="table-wrap"><table>
-        <thead><tr><th>Ngày</th><th>Giờ vào</th><th>Giờ ra</th><th>Thời lượng thô</th><th>Ghi chú</th></tr></thead>
-        <tbody>
-        <?php foreach ($records as $record): ?>
-            <tr>
-                <td><?= e(displayDate($record['work_date'])) ?></td>
-                <td><?= e(date('H:i', strtotime($record['check_in']))) ?></td>
-                <td><?= $record['check_out'] ? e(date('H:i', strtotime($record['check_out']))) : '—' ?></td>
-                <td><?= $record['gross_minutes'] !== null ? e((string) $record['gross_minutes']) . ' phút' : '—' ?></td>
-                <td><?= e($record['note'] ?? '—') ?></td>
-            </tr>
-        <?php endforeach; ?>
-        <?php if (!$records): ?><tr><td class="empty-cell" colspan="5">Chưa có dữ liệu chấm công.</td></tr><?php endif; ?>
-        </tbody>
-    </table></div>
-</section>
+<?php require ROOT.'/app/views/tv3/start.php'; ?>
+<section class="card"><h2>Chấm công hôm nay</h2><div class="tv3-clock" data-tv3-clock="<?= e($serverTime) ?>"><?= e(date('H:i:s')) ?></div><p><?= e(['','Thứ 2','Thứ 3','Thứ 4','Thứ 5','Thứ 6','Thứ 7','Chủ nhật'][(int)date('N')].', '.displayDate($today)) ?> (giờ server)</p><p>Giờ làm: <?= e(substr($company['work_start'],0,5).' – '.substr($company['work_end'],0,5)) ?> · Nghỉ trưa: <?= e(substr($company['lunch_start'],0,5).' – '.substr($company['lunch_end'],0,5)) ?> · Cho phép muộn <?= (int)$company['late_grace_minutes'] ?> phút.</p>
+<?php if(!tv3Working($today,$company)): ?><p>Ngoài ngày làm việc.</p><?php elseif($todayLeaves): ?><p>Đang nghỉ phép: <?php foreach($todayLeaves as $l): ?><?= e(TV3_TYPES[$l['leave_type']].' ('.TV3_HALF[(int)$l['half_day']].')') ?>; <?php endforeach; ?></p><?php endif; ?>
+<?php if(!$todayRecord): ?><p>Hôm nay bạn chưa check-in.</p><?php else: ?><p>Đã check-in lúc <?= e(tv3Time($todayRecord['check_in'])) ?> · <?= $todayRecord['late_minutes']?'Muộn '.(int)$todayRecord['late_minutes'].' phút':'Đúng giờ' ?>.<?php if($todayRecord['check_out']): ?> Đã check-out lúc <?= e(tv3Time($todayRecord['check_out'])) ?> · Làm <?= intdiv((int)$todayRecord['work_minutes'],60) ?> giờ <?= (int)$todayRecord['work_minutes']%60 ?> phút.<?php endif; ?></p><?php endif; ?>
+<form method="post" data-tv3-ajax <?= !empty($todayRecord['check_out'])?'data-confirm="Cập nhật giờ ra thành giờ server hiện tại?"':'' ?> action="<?= e(tv3Url('employee/attendance',['month'=>$month])) ?>"><?= csrfField() ?><input type="hidden" name="operation" value="<?= $todayRecord?'check_out':'check_in' ?>"><button class="button button-primary"><?= $todayRecord?($todayRecord['check_out']?'Cập nhật Check-out':'Check-out'):'Check-in' ?></button></form></section>
+<section class="card"><h2>Lịch sử chấm công</h2><form method="get" class="tv3-filters"><input type="hidden" name="action" value="employee/attendance"><label>Tháng<input type="month" name="month" required max="<?= e(date('Y-m')) ?>" value="<?= e($month) ?>"></label><button class="button button-light">Xem</button></form><div class="tv3-stats"><?php foreach(['Ngày công'=>tv3Num($tot['work']??0),'Đi muộn'=>($tot['late']??0).' lần / '.($tot['late_minutes']??0).' phút','Về sớm'=>($tot['early']??0).' lần','Nghỉ phép'=>tv3Num(($tot['paid']??0)+($tot['unpaid']??0)).' ngày','Phép năm còn lại'=>tv3Num($balance['remaining']).' ngày'] as $label=>$value): ?><div class="tv3-stat"><?= e($label) ?><strong><?= e($value) ?></strong></div><?php endforeach; ?></div><div class="tv3-scroll"><table><thead><tr><?php foreach(['Ngày','Thứ','Giờ vào','Giờ ra','Giờ làm','Muộn (phút)','Sớm (phút)','Trạng thái','Ghi chú'] as $h): ?><th><?= e($h) ?></th><?php endforeach; ?></tr></thead><tbody><?php foreach($rows as $r): $a=$r['attendance'];$cell=$r['cell']; ?><tr class="<?= $cell['working']?'':'tv3-off' ?>"><td><?= e(displayDate($r['date'])) ?></td><td><?= e(['','T2','T3','T4','T5','T6','T7','CN'][(int)date('N',strtotime($r['date']))]) ?></td><td><?= e(tv3Time($a['check_in']??null)) ?></td><td><?= e(tv3Time($a['check_out']??null)) ?></td><td><?= !empty($a['check_out'])?intdiv((int)$a['work_minutes'],60).'h '.((int)$a['work_minutes']%60).'p':'—' ?></td><td><?= $a?(int)$a['late_minutes']:'—' ?></td><td><?= $a?(int)$a['early_minutes']:'—' ?></td><td><?= e($cell['symbol']) ?></td><td><?= e(trim((($a['note']??'')==='Ngoài ngày làm việc'&&!$cell['working']?'':($a['note']??'')).' '.$cell['note'])) ?></td></tr><?php endforeach; ?></tbody></table></div><p class="tv3-legend">✓ Đủ công · M Muộn · S Sớm · T Thiếu giờ ra · P Phép · ½P Nửa ngày · KL Không lương · V Vắng</p></section>
+<?php require ROOT.'/app/views/tv3/end.php'; ?>

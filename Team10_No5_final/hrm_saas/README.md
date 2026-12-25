@@ -26,9 +26,10 @@ Sao lưu trước khi chạy migration. Không chạy tất cả các file `migr
 - Database theo schema cũ: chỉ sau khi xác minh cấu trúc, chạy `database/dự phòng khi schema lỗi/migrate_legacy.sql`.
 - Database đã dùng schema hiện tại nhưng thiếu các index nghỉ phép: chạy `database/dự phòng khi schema lỗi/migrate_query_indexes.sql`, rồi `database/dự phòng khi schema lỗi/migrate_annual_leave_index.sql`.
 - Database đã dùng schema hiện tại trước các tính năng No6/No7: chạy `database/migrate_hr_features.sql` một lần để thêm giờ nghỉ trưa, phút đi muộn cho phép và trưởng phòng.
-- Cài mới đã có các index trên trong `database/schema.sql`; không chạy lại migration index.
+- Database đã có schema hiện tại và các cột No6/No7 nhưng chưa có các tính năng chấm công/nghỉ phép No11/12/14/15/16: chạy `database/migrations/02_tv3_attendance_leaves.sql` đúng một lần.
+- Cài mới đã có các cột và ràng buộc trên trong `database/schema.sql`; không chạy lại migration tương ứng.
 
-Vì vậy, chỉ chạy `migrate_hr_features.sql` nếu database đã có schema hiện tại nhưng chưa có các cột No6/No7. Database cài mới bằng `database/schema.sql` không cần migration này; database schema cũ cần nâng cấp theo đúng migration tương ứng trước.
+Với database đang có, sao lưu trước và nâng cấp theo đúng phiên bản schema: nếu còn thiếu No6/No7 thì chạy `migrate_hr_features.sql` trước; sau đó chạy migration No11/12/14/15/16. Không chạy lại migration đã áp dụng. Nếu migration bị áp dụng dở, kiểm tra `SHOW COLUMNS`/`SHOW CREATE TABLE` rồi tiếp tục thủ công theo trạng thái thực tế; DDL MySQL tự commit nên không thể rollback toàn bộ migration.
 
 Schema hiện tại có **10 bảng**: `admins`, `companies`, `users`, `departments`, `employees`, `employee_status_history`, `skills`, `employee_skills`, `attendances`, `leaves`. Con số này khác ghi chú “9 bảng” trong `core.txt`; cần cập nhật tài liệu phân công/schema chuẩn của nhóm để tránh hiểu nhầm.
 
@@ -76,11 +77,11 @@ Trạng thái dưới đây dựa trên code hiện có, không dựa riêng và
 
 | Hạng mục | Trạng thái | Đối chiếu code |
 |---|---|---|
-| Chấm công nhân viên/Home (No14) | Một phần | Check-in/check-out dùng thời gian server và có lịch sử cá nhân. Chỉ hiển thị gross minutes; chưa ghi IP, chưa tính muộn/về sớm/phút làm việc thực và chưa có khối chấm công nhanh trên Home. |
-| Bảng công HR (No11) | Một phần | Có lọc tháng, xem/sửa giờ vào-ra và ghi `note`. Chưa có đủ dòng ngày không chấm công, chưa bắt buộc lý do sửa, chưa lưu `edited_by`/`edited_reason` và chưa tính lại phút làm việc thực. |
-| Tạo đơn nghỉ (No16) | Đã có theo giới hạn schema hiện tại | Kiểm tra ngày làm theo ISO 1–7, trùng với đơn chờ/đã duyệt, quỹ phép công ty và hỗ trợ 0,5 ngày. Đơn phép năm phải trong cùng năm; nửa ngày chưa phân biệt sáng/chiều nên kiểm tra trùng chặn cả ngày. Chưa có lịch ngày lễ/ngày nghỉ riêng. |
-| Đơn của tôi (No15) | Đã có theo giới hạn schema hiện tại | Hiển thị quỹ phép công ty và đơn; chỉ hủy được đơn đang chờ duyệt. |
-| Duyệt đơn HR (No12) | Một phần | Có duyệt/từ chối đơn đang chờ và lưu `reviewed_at`/`review_note`; chưa có bộ lọc đầy đủ theo nhân viên/phòng ban/loại/ngày, lý do từ chối chưa bắt buộc và chưa lưu `approved_by`. |
+| Chấm công nhân viên/Home (No14) | Đã có ở trang Chấm công | Check-in/check-out dùng giờ server, ghi IP, tính muộn/về sớm và phút làm thực sau khi trừ đúng phần giao nghỉ trưa; có lịch sử tháng và tổng hợp. Chưa thêm khối chấm công nhanh vào trang chủ. |
+| Bảng công HR (No11) | Đã có | Bảng ngày theo tháng, lọc phòng ban/từ khóa, phân trang, ngày không có công, tổng hợp, xem IP, sửa/tạo bản ghi có lý do và lưu audit; tính phút và xuất CSV UTF-8 có chống công thức. |
+| Tạo đơn nghỉ (No16) | Đã có | Nhập/xác nhận/gửi, tính ngày làm, chọn buổi nửa ngày, kiểm tra trùng/quỹ phép và kiểm tra lại trước khi lưu. Ngày nghỉ phải nằm trong thời gian làm việc; đơn không vắt qua năm và cho phép nghỉ bù tối đa 7 ngày. Chưa có lịch ngày lễ/ngày nghỉ riêng. |
+| Đơn của tôi (No15) | Đã có | Lọc theo năm, hiển thị quỹ phép đã dùng/chờ/còn, người duyệt/lý do; hủy đơn chờ duyệt hoặc đơn đã duyệt trong tương lai. |
+| Duyệt đơn HR (No12) | Đã có | Lọc trạng thái/loại/phòng ban/từ khóa/khoảng ngày, phân trang, xác nhận khi duyệt, bắt buộc lý do từ chối, kiểm tra lại quỹ phép, lưu người duyệt/thời gian và thông báo email. |
 
 ## Quy ước schema/nghiệp vụ đang dùng
 
@@ -89,13 +90,15 @@ Các quyết định này phản ánh schema tương thích hiện tại; không
 - Dùng `companies.working_days` (không phải `work_days`), giá trị ngày ISO 1–7.
 - Dùng bảng `leaves`; loại nghỉ là chuỗi `annual`, `sick`, `unpaid`, `other`; trạng thái là `pending`, `approved`, `rejected`, `cancelled`.
 - Dùng `companies.annual_leave_days` làm quỹ mặc định. Đơn phép năm đang chờ duyệt và đã duyệt đều tính vào phần giữ chỗ.
-- Dùng `companies.lunch_start`, `lunch_end` và `late_grace_minutes` cho cấu hình No6; bảng công No11/No14 hiện chưa tính phút nghỉ trưa hoặc đi muộn từ các cấu hình này.
-- Chấm công chỉ tính gross minutes từ giờ vào/ra. `break_minutes` không đủ để tính chính xác phần giao với nghỉ trưa.
-- Dùng `reviewed_at`/`review_note`; chưa có `approved_by`, `approved_at`, `reject_reason` riêng. Hủy đơn chỉ áp dụng cho trạng thái pending.
-- Chưa có IP chấm công, phút muộn/sớm/làm việc, audit sửa công, `half_day` sáng/chiều hoặc quỹ phép riêng từng nhân viên.
+- Dùng `companies.lunch_start`, `lunch_end`, `late_grace_minutes` và `working_days`; phút làm việc được tính bằng cách trừ đúng thời gian giao giữa giờ làm và nghỉ trưa, không trừ `break_minutes` thêm lần nữa.
+- Thông tin No11/No14 thêm vào `attendances`: IP, phút muộn/sớm/làm việc và audit sửa. Migration backfill phút theo cấu hình hiện tại; không có lịch sử cấu hình công ty để tái tạo lịch cũ.
+- Dùng `reviewed_at`/`review_note`; `review_note` là lý do từ chối, `reviewed_at` là thời điểm xử lý; `approved_by` lưu HR xử lý. Nửa ngày dùng `half_day` (0=cả ngày, 1=sáng, 2=chiều); quỹ riêng nhân viên `leave_days_per_year` NULL thì kế thừa cấu hình công ty.
+- Các thay đổi nghỉ phép và chấm công dùng transaction/khóa hàng nhân viên để tránh ghi đồng thời; thao tác gửi email thực hiện sau khi dữ liệu đã commit. Chưa có lịch ngày lễ, lưu cấu hình làm việc theo lịch sử hoặc khối chấm công nhanh ở Home.
 
 
 ## Kiểm thử và vận hành
+
+Các kiểm tra đơn vị cho phép nghỉ, phút chấm công và ký hiệu bảng công: `php tests/tv3_unit.php`. Tích hợp runtime với MySQL cần chạy migration trên DB đã sao lưu và kiểm thử các luồng bằng tài khoản HR/nhân viên.
 
 
 

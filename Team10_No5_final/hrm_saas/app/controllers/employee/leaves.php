@@ -1,153 +1,30 @@
 <?php
-$pdo = db();
-$companyId = companyId();
-$employeeId = employeeId();
-$errors = [];
-$success = flash('success');
-$company = one('SELECT working_days,annual_leave_days FROM companies WHERE id=?', [$companyId]);
-if (!$company) {
-    http_response_code(404);
-    exit('Không tìm thấy công ty.');
+require_once dirname(__DIR__,2).'/services/tv3.php';
+$me=tv3Guard('employee');$cid=companyId();$eid=employeeId();$company=tv3Company($cid);$emp=tv3Employee($cid,$eid);$quota=tv3Quota($emp,$company);$today=date('Y-m-d');$errors=[];$success=flash('tv3_success');
+$mode=tv3Get('mode','list');$firstYear=min((int)date('Y'),(int)substr(tv3HireDate($emp),0,4));$year=(int)tv3Get('year',date('Y'));if($year<$firstYear||$year>(int)date('Y'))$year=(int)date('Y');
+$draftKey='tv3_leave_'.$cid.'_'.$eid;$step='input';$v=['leave_type'=>'','start_date'=>'','end_date'=>'','half_day'=>'0','reason'=>''];
+if($mode==='create' && isset($_SESSION[$draftKey])) $v=$_SESSION[$draftKey]['data'];
+if(($_SERVER['REQUEST_METHOD']??'GET')==='POST') {
+    $op=postValue('operation');
+    try {
+        if($op==='cancel') {
+            $id=(int)postValue('id');$wasApproved=tv3Transaction(function(PDO $pdo) use($cid,$eid,$id,$today) {
+                tv3Employee($cid,$eid,true);$l=one('SELECT * FROM leaves WHERE company_id=? AND employee_id=? AND id=? FOR UPDATE',[$cid,$eid,$id]);
+                if(!$l||!($l['status']==='pending'||($l['status']==='approved'&&$l['start_date']>$today))) throw new InvalidArgumentException('Không tìm thấy đơn có thể hủy.');
+                $s=$pdo->prepare("UPDATE leaves SET status='cancelled' WHERE company_id=? AND employee_id=? AND id=? AND (status='pending' OR (status='approved' AND start_date>?))");$s->execute([$cid,$eid,$id,$today]);if($s->rowCount()!==1) throw new InvalidArgumentException('Đơn không còn có thể hủy.');return $l['status']==='approved';
+            });$mail=!$wasApproved||tv3Mail(tv3HrEmail($cid),'[HRM] Hủy đơn nghỉ đã duyệt',tv3Name($emp).' đã hủy đơn #'.$id.'.');tv3Success('Đã hủy đơn.'.($mail?'':' Không gửi được email báo HR.'),'employee/leaves',['year'=>$year]);
+        }
+        $mode='create';
+        if($op==='confirm') { $v=[];foreach(['leave_type','start_date','end_date','half_day','reason'] as $key)$v[$key]=trim(postValue($key));$v=tv3ValidateLeave($v,$cid,$eid,$emp,$company);$_SESSION[$draftKey]=['data'=>$v,'token'=>bin2hex(random_bytes(32))];$step='confirm'; }
+        elseif($op==='back') { if(isset($_SESSION[$draftKey])) $v=$_SESSION[$draftKey]['data'];$step='input'; }
+        elseif($op==='submit') {
+            $draft=$_SESSION[$draftKey]??null;if(!$draft||!hash_equals($draft['token'],postValue('draft_token'))) throw new InvalidArgumentException('Phiên xác nhận đã hết hạn. Vui lòng nhập lại.');$v=$draft['data'];
+            $v=tv3Transaction(function(PDO $pdo) use($cid,$eid,$v) { $emp=tv3Employee($cid,$eid,true);$c=tv3Company($cid);$v=tv3ValidateLeave($v,$cid,$eid,$emp,$c);$pdo->prepare("INSERT INTO leaves (company_id,employee_id,leave_type,start_date,end_date,half_day,days,reason,status) VALUES (?,?,?,?,?,?,?,?,'pending')")->execute([$cid,$eid,$v['leave_type'],$v['start_date'],$v['end_date'],$v['half_day'],$v['days'],$v['reason']]);return $v; });
+            unset($_SESSION[$draftKey]);$mail=tv3Mail(tv3HrEmail($cid),'[HRM] Đơn nghỉ phép mới',tv3Name($emp).' — '.TV3_TYPES[$v['leave_type']].' — '.tv3Period($v).' — '.tv3Num($v['days'])." ngày\nLý do: ".$v['reason']."\n".rtrim(config('APP_URL'),'/').'/'.tv3Url('hr/leaves'));flash('tv3_done','Bạn đã đăng ký thành công đơn nghỉ.'.($mail?'':' Không gửi được email báo HR.'));tv3Redirect('employee/leaves',['mode'=>'done']);
+        } else throw new InvalidArgumentException('Thao tác không hợp lệ.');
+    } catch(Throwable $ex) { $errors[]=tv3Error($ex);if(tv3Ajax())tv3Json(['ok'=>false,'message'=>end($errors)],422); }
 }
-
-if ($method === 'POST') {
-    $operation = postValue('operation');
-    if ($operation === 'cancel') {
-        $leaveId = filter_var($_POST['id'] ?? null, FILTER_VALIDATE_INT) ?: 0;
-        $cancel = $pdo->prepare(
-            'UPDATE leaves SET status="cancelled"
-             WHERE id=? AND company_id=? AND employee_id=? AND status="pending"'
-        );
-        $cancel->execute([$leaveId, $companyId, $employeeId]);
-        if ($cancel->rowCount() !== 1) {
-            $errors[] = 'Chỉ có thể hủy đơn đang chờ duyệt của bạn.';
-        } else {
-            flash('success', 'Đã hủy đơn nghỉ phép.');
-            redirect('index.php?action=employee/leaves');
-        }
-    } elseif ($operation === 'create') {
-        $type = postValue('leave_type');
-        $startDate = postValue('start_date');
-        $endDate = postValue('end_date');
-        $reason = trim(postValue('reason'));
-        $halfDayValue = postValue('half_day');
-        $halfDay = $halfDayValue === '1' ? 1 : 0;
-        $validDate = static function (string $value): bool {
-            $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
-            return $date !== false && $date->format('Y-m-d') === $value;
-        };
-        if (!in_array($type, array_keys(LEAVE_TYPES), true)) {
-            $errors[] = 'Loại nghỉ phép không hợp lệ.';
-        }
-        if (!in_array($halfDayValue, ['', '0', '1'], true)) {
-            $errors[] = 'Lựa chọn nghỉ nửa ngày không hợp lệ.';
-        }
-        if (!$validDate($startDate) || !$validDate($endDate) || $endDate < $startDate) {
-            $errors[] = 'Khoảng thời gian nghỉ phép không hợp lệ.';
-        } elseif ((new DateTimeImmutable($startDate))->diff(new DateTimeImmutable($endDate))->days > 365) {
-            $errors[] = 'Khoảng nghỉ phép không được vượt quá 366 ngày.';
-        } elseif ($halfDay && $startDate !== $endDate) {
-            $errors[] = 'Nghỉ nửa ngày chỉ áp dụng cho một ngày.';
-        } elseif ($type === 'annual' && substr($startDate, 0, 4) !== substr($endDate, 0, 4)) {
-            $errors[] = 'Đơn phép năm phải nằm trong cùng một năm để tính đúng quỹ phép.';
-        }
-        if ($reason === '' || mb_strlen($reason) > 1000) {
-            $errors[] = 'Lý do là bắt buộc và tối đa 1000 ký tự.';
-        }
-        $days = 0.0;
-        if (!$errors) {
-            $days = (float) leaveDays(
-                $startDate,
-                $endDate,
-                explode(',', (string) $company['working_days'])
-            );
-            if ($halfDay) {
-                $days *= 0.5;
-            }
-        }
-        if (!$errors && $days <= 0) {
-            $errors[] = 'Khoảng thời gian đã chọn không có ngày làm việc.';
-        }
-        if (!$errors) {
-            $pdo->beginTransaction();
-            try {
-                $employee = one(
-                    'SELECT id FROM employees WHERE id=? AND company_id=? FOR UPDATE',
-                    [$employeeId, $companyId]
-                );
-                if (!$employee) {
-                    $errors[] = 'Không tìm thấy hồ sơ nhân viên.';
-                }
-
-                if (!$errors) {
-                    $overlap = one(
-                        'SELECT id FROM leaves WHERE company_id=? AND employee_id=?
-                         AND status IN ("pending","approved") AND start_date<=? AND end_date>=? LIMIT 1',
-                        [$companyId, $employeeId, $endDate, $startDate]
-                    );
-                    if ($overlap) {
-                        $errors[] = 'Khoảng thời gian này trùng với một đơn đang chờ hoặc đã được duyệt.';
-                    }
-                }
-
-                if (!$errors && $type === 'annual') {
-                    $yearStart = substr($startDate, 0, 4) . '-01-01';
-                    $yearEnd = substr($startDate, 0, 4) . '-12-31';
-                    $reserved = one(
-                        'SELECT COALESCE(SUM(days),0) AS reserved_days FROM leaves
-                         WHERE company_id=? AND employee_id=? AND leave_type=?
-                           AND status IN ("pending","approved") AND start_date>=? AND start_date<=?',
-                        [$companyId, $employeeId, 'annual', $yearStart, $yearEnd]
-                    );
-                    $remaining = max(
-                        0.0,
-                        (float) $company['annual_leave_days'] - (float) $reserved['reserved_days']
-                    );
-                    if ($days > $remaining) {
-                        $errors[] = 'Quỹ phép năm còn lại không đủ cho đơn này.';
-                    }
-                }
-
-                if (!$errors) {
-                    $insert = $pdo->prepare(
-                        'INSERT INTO leaves(company_id,employee_id,leave_type,start_date,end_date,days,reason)
-                         VALUES(?,?,?,?,?,?,?)'
-                    );
-                    $insert->execute([$companyId, $employeeId, $type, $startDate, $endDate, $days, $reason]);
-                    $pdo->commit();
-                    flash('success', 'Đã gửi đơn nghỉ phép để HR xem xét.');
-                    redirect('index.php?action=employee/leaves');
-                }
-                $pdo->rollBack();
-            } catch (Throwable $exception) {
-                if ($pdo->inTransaction()) {
-                    $pdo->rollBack();
-                }
-                throw $exception;
-            }
-        }
-    } else {
-        http_response_code(400);
-        exit('Thao tác nghỉ phép không hợp lệ.');
-    }
-}
-
-$leaves = many(
-    'SELECT * FROM leaves WHERE company_id=? AND employee_id=? ORDER BY created_at DESC,id DESC',
-    [$companyId, $employeeId]
-);
-$currentYearStart = date('Y') . '-01-01';
-$currentYearEnd = date('Y') . '-12-31';
-$annualUsage = one(
-    'SELECT COALESCE(SUM(days),0) AS reserved_days FROM leaves
-     WHERE company_id=? AND employee_id=? AND leave_type=?
-       AND status IN ("pending","approved") AND start_date>=? AND start_date<=?',
-    [$companyId, $employeeId, 'annual', $currentYearStart, $currentYearEnd]
-);
-$annualQuota = (float) $company['annual_leave_days'];
-$annualReserved = (float) $annualUsage['reserved_days'];
-$annualRemaining = max(0.0, $annualQuota - $annualReserved);
-require ROOT.'/app/views/layouts/header.php';
-require ROOT.'/app/views/employee/leave_list.php';
-require ROOT.'/app/views/employee/leave_create.php';
-require ROOT.'/app/views/layouts/footer.php';
+if($mode==='done') { $done=flash('tv3_done');if(!$done)tv3Redirect('employee/leaves');$step='done'; }
+$balance=tv3Balance($cid,$eid,$mode==='list'?$year:(int)date('Y'),$quota);
+if($mode==='list') { $leaves=many('SELECT l.*,u.name reviewer FROM leaves l LEFT JOIN users u ON u.id=l.approved_by AND u.company_id=l.company_id WHERE l.company_id=? AND l.employee_id=? AND l.start_date>=? AND l.start_date<? ORDER BY l.created_at DESC,l.id DESC',[$cid,$eid,$year.'-01-01',($year+1).'-01-01']);tv3Render('employee/leave_list','Đơn của tôi',get_defined_vars()); }
+else tv3Render('employee/leave_create','Tạo đơn nghỉ phép',get_defined_vars());

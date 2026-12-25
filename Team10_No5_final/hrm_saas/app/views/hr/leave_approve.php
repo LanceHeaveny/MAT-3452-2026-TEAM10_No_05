@@ -1,44 +1,7 @@
-<?php
-$pageTitle = 'Duyệt nghỉ phép';
-$statusNames = ['pending' => 'Chờ duyệt', 'approved' => 'Đã duyệt', 'rejected' => 'Từ chối', 'cancelled' => 'Đã hủy'];
-$typeNames = ['annual' => 'Nghỉ năm', 'sick' => 'Nghỉ ốm', 'unpaid' => 'Không lương', 'other' => 'Khác'];
-?>
-<section class="card">
-    <div class="card-heading"><div><h2>Đơn nghỉ phép</h2><p class="muted">Duyệt đơn thuộc công ty của bạn.</p></div></div>
-    <?php if ($success): ?><div class="notice notice-success"><?= e($success) ?></div><?php endif; ?>
-    <?php if ($errors): ?><div class="notice notice-error"><ul><?php foreach ($errors as $error): ?><li><?= e($error) ?></li><?php endforeach; ?></ul></div><?php endif; ?>
-    <form class="filter-bar" method="get" action="">
-        <input type="hidden" name="page" value="hr/leaves">
-        <label>Trạng thái<select name="status"><option value="">Tất cả</option>
-            <?php foreach ($statusNames as $value => $label): ?><option value="<?= e($value) ?>" <?= $status === $value ? 'selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?>
-        </select></label>
-        <button class="button button-light">Lọc</button>
-    </form>
-    <div class="table-wrap"><table>
-        <thead><tr><th>Nhân viên</th><th>Loại</th><th>Thời gian</th><th>Lý do</th><th>Trạng thái / xử lý</th></tr></thead>
-        <tbody>
-        <?php foreach ($leaves as $leave): ?>
-            <tr>
-                <td><?= e($leave['last_name'].' '.$leave['first_name']) ?><span class="subline"><?= e($leave['employee_code']) ?><?= $leave['department_name'] ? ' · '.e($leave['department_name']) : '' ?></span></td>
-                <td><?= e($typeNames[$leave['leave_type']] ?? $leave['leave_type']) ?></td>
-                <td><?= e(displayDate($leave['start_date'])) ?> – <?= e(displayDate($leave['end_date'])) ?><span class="subline"><?= e((string) $leave['days']) ?> ngày</span></td>
-                <td><?= e($leave['reason']) ?></td>
-                <td>
-                    <strong><?= e($statusNames[$leave['status']] ?? $leave['status']) ?></strong>
-                    <?php if ($leave['status'] === 'pending'): ?>
-                        <form method="post" action="<?= e(url('hr/leaves')) ?>" class="form-stack">
-                            <?= csrfField() ?><input type="hidden" name="id" value="<?= (int) $leave['id'] ?>">
-                            <input name="review_note" maxlength="500" placeholder="Ghi chú (không bắt buộc)">
-                            <div class="row-actions">
-                                <button class="button button-primary button-small" name="decision" value="approved">Duyệt</button>
-                                <button class="button button-light button-small" name="decision" value="rejected">Từ chối</button>
-                            </div>
-                        </form>
-                    <?php elseif ($leave['review_note']): ?><span class="subline"><?= e($leave['review_note']) ?></span><?php endif; ?>
-                </td>
-            </tr>
-        <?php endforeach; ?>
-        <?php if (!$leaves): ?><tr><td class="empty-cell" colspan="5">Không có đơn phù hợp.</td></tr><?php endif; ?>
-        </tbody>
-    </table></div>
-</section>
+<?php require ROOT.'/app/views/tv3/start.php'; ?>
+<section class="card"><h2>Nghỉ phép &gt; Duyệt đơn</h2>
+<form method="get" class="tv3-filters"><input type="hidden" name="action" value="hr/leaves"><input type="hidden" name="status[]" value=""><label>Trạng thái (chọn nhiều)<select multiple name="status[]" size="4"><?php foreach(TV3_STATUS as $k=>$label): ?><option value="<?= e($k) ?>" <?= in_array($k,$statuses,true)?'selected':'' ?>><?= e($label) ?></option><?php endforeach; ?></select></label><label>Loại nghỉ<select name="type"><option value="">Tất cả</option><?php foreach(TV3_TYPES as $k=>$label): ?><option value="<?= e($k) ?>" <?= $type===$k?'selected':'' ?>><?= e($label) ?></option><?php endforeach; ?></select></label><label>Phòng ban<select name="department"><option value="">Tất cả</option><?php foreach($departments as $d): ?><option value="<?= (int)$d['id'] ?>" <?= $department===(string)$d['id']?'selected':'' ?>><?= e($d['name']) ?></option><?php endforeach; ?></select></label><label>Từ khóa<input name="keyword" value="<?= e($keyword) ?>" placeholder="Mã / tên"></label><label>Từ ngày<input type="date" name="from" value="<?= e($from) ?>"></label><label>Đến ngày<input type="date" name="to" value="<?= e($to) ?>"></label><label>Số dòng<select name="size"><option value="10" <?= $size===10?'selected':'' ?>>10</option><option value="20" <?= $size===20?'selected':'' ?>>20</option></select></label><button class="button button-primary">Tìm kiếm</button></form>
+<p><?= $total ?> đơn · Trang <?= $p ?>/<?= $pages ?></p><div class="tv3-scroll"><table><thead><tr><?php foreach(['Ngày gửi','Nhân viên','Loại nghỉ','Thời gian','Số ngày','Lý do','Phép còn lại trước duyệt','Trạng thái','Thao tác'] as $h): ?><th><?= e($h) ?></th><?php endforeach; ?></tr></thead><tbody>
+<?php foreach($leaves as $l): $id=(int)$l['id']; ?><tr><td><?= e(displayDate($l['created_at'])) ?></td><td><?= e(tv3Code($l).' – '.tv3Name($l)) ?><br><span class="tv3-muted"><?= e($l['department_name']??'') ?></span></td><td><?= e(TV3_TYPES[$l['leave_type']]) ?></td><td><?= e(tv3Period($l)) ?></td><td><?= e(tv3Num((float)$l['days'])) ?></td><td title="<?= e($l['reason']) ?>"><?= e(preg_match('/^(.{50})(.+)$/us',$l['reason'],$m)?$m[1].'…':$l['reason']) ?></td><td class="<?= isset($l['remaining'])&&$l['remaining']<(float)$l['days']?'tv3-bad':'' ?>"><?= isset($l['remaining'])?e(tv3Num($l['remaining'])):'—' ?></td><td><span class="tv3-status tv3-<?= e($l['status']) ?>"><?= e(TV3_STATUS[$l['status']]) ?></span><?php if($l['review_note']): ?><br><?= e($l['review_note']) ?><?php endif; ?></td><td><?php if($l['status']==='pending'): ?><form method="post" data-tv3-ajax data-confirm="<?= e('Duyệt đơn '.TV3_TYPES[$l['leave_type']].' của '.tv3Name($l).' ('.tv3Period($l).', '.tv3Num((float)$l['days']).' ngày)?') ?>" action="<?= e(tv3Url('hr/leaves',$filters)) ?>"><?= csrfField() ?><input type="hidden" name="id" value="<?= $id ?>"><input type="hidden" name="decision" value="approved"><button class="button button-primary">Duyệt</button></form><button type="button" class="button button-light" data-tv3-dialog="tv3-reject-<?= $id ?>">Từ chối</button><dialog id="tv3-reject-<?= $id ?>"><h3>Từ chối đơn của <?= e(tv3Name($l)) ?></h3><form method="post" class="tv3-stack" data-tv3-ajax action="<?= e(tv3Url('hr/leaves',$filters)) ?>"><?= csrfField() ?><input type="hidden" name="id" value="<?= $id ?>"><input type="hidden" name="decision" value="rejected"><label>Lý do từ chối<textarea required maxlength="255" name="review_note"></textarea></label><div class="tv3-actions"><button class="button button-primary">Xác nhận từ chối</button><button type="button" data-tv3-close class="button button-light">Đóng</button></div></form></dialog><?php else: ?>—<?php endif; ?></td></tr><?php endforeach; ?>
+<?php if(!$leaves): ?><tr><td colspan="9">Không có đơn phù hợp.</td></tr><?php endif; ?></tbody></table></div><div class="tv3-page"><?php if($p>1): ?><a href="<?= e(tv3Url('hr/leaves',array_replace($filters,['p'=>$p-1]))) ?>">Trang trước</a><?php endif; ?><?php if($p<$pages): ?><a href="<?= e(tv3Url('hr/leaves',array_replace($filters,['p'=>$p+1]))) ?>">Trang sau</a><?php endif; ?></div></section>
+<?php require ROOT.'/app/views/tv3/end.php'; ?>

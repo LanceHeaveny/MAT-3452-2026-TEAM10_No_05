@@ -1,16 +1,6 @@
-<section class="card form-card">
-    <h2>Tạo đơn nghỉ phép</h2>
-    <p class="form-hint muted">Đơn phép năm dùng quỹ chung của công ty, tính theo năm bắt đầu; đơn chờ duyệt được giữ chỗ. Nửa ngày tính 0,5 ngày, chưa lưu buổi sáng/chiều.</p>
-    <?php if ($errors): ?><div class="notice notice-error"><ul><?php foreach ($errors as $error): ?><li><?= e($error) ?></li><?php endforeach; ?></ul></div><?php endif; ?>
-    <form method="post" action="<?= e(url('employee/leaves')) ?>">
-        <?= csrfField() ?><input type="hidden" name="operation" value="create">
-        <div class="form-grid">
-            <label>Loại nghỉ<select name="leave_type" required><?php foreach (LEAVE_TYPES as $key => $label): ?><option value="<?= e($key) ?>"><?= e($label) ?></option><?php endforeach; ?></select></label>
-            <label>Từ ngày<input type="date" name="start_date" required value="<?= e(postValue('start_date')) ?>"></label>
-            <label>Đến ngày<input type="date" name="end_date" required value="<?= e(postValue('end_date')) ?>"></label>
-            <label class="checkbox-label full-width"><input type="checkbox" name="half_day" value="1" <?= postValue('half_day') === '1' ? 'checked' : '' ?>> Nghỉ nửa ngày (0,5 ngày; chỉ chọn khi từ ngày và đến ngày trùng nhau)</label>
-            <label class="full-width">Lý do<textarea name="reason" maxlength="1000" required rows="3"><?= e(postValue('reason')) ?></textarea></label>
-        </div>
-        <div class="form-actions"><button class="button button-primary">Gửi đơn</button></div>
-    </form>
-</section>
+<?php require ROOT.'/app/views/tv3/start.php'; ?>
+<section class="card"><h2>Nghỉ phép &gt; Tạo đơn</h2><p>1. Nhập thông tin → 2. Xác nhận thông tin → 3. Hoàn tất</p>
+<?php if($step==='done'): ?><h3>3) HOÀN TẤT</h3><p><?= e($done) ?></p><div class="tv3-actions"><a class="button button-primary" href="<?= e(url('employee/home')) ?>">Trở về trang chủ</a><a class="button button-light" href="<?= e(url('employee/leaves')) ?>">Đơn của tôi</a></div>
+<?php elseif($step==='confirm'): ?><h3>2) XÁC NHẬN THÔNG TIN</h3><dl><?php foreach(['Loại nghỉ'=>TV3_TYPES[$v['leave_type']],'Từ ngày'=>displayDate($v['start_date']),'Đến ngày'=>displayDate($v['end_date']),'Buổi'=>TV3_HALF[(int)$v['half_day']],'Số ngày'=>tv3Num($v['days']),'Lý do'=>$v['reason']] as $k=>$val): ?><dt><?= e($k) ?></dt><dd><?= e($val) ?></dd><?php endforeach; ?></dl><form method="post" action="<?= e(tv3Url('employee/leaves',['mode'=>'create'])) ?>"><?= csrfField() ?><input type="hidden" name="draft_token" value="<?= e($_SESSION[$draftKey]['token']) ?>"><div class="tv3-actions"><button class="button button-light" name="operation" value="back">Sửa lại</button><button class="button button-primary" name="operation" value="submit">Đăng ký</button></div></form>
+<?php else: ?><h3>1) NHẬP THÔNG TIN</h3><p>Phép năm còn lại (<?= date('Y') ?>): <strong><?= e(tv3Num($balance['remaining'])) ?> ngày</strong></p><form method="post" class="tv3-stack" id="tv3-create" data-working-days="<?= e(json_encode(tv3Weekdays($company))) ?>" action="<?= e(tv3Url('employee/leaves',['mode'=>'create'])) ?>"><?= csrfField() ?><input type="hidden" name="operation" value="confirm"><label>Loại nghỉ<select required name="leave_type"><option value="">-- Chọn --</option><?php foreach(TV3_TYPES as $k=>$label): ?><option value="<?= e($k) ?>" <?= $v['leave_type']===$k?'selected':'' ?>><?= e($label) ?></option><?php endforeach; ?></select></label><label>Từ ngày<input type="date" required min="<?= e(date('Y-m-d',strtotime('-7 days'))) ?>" name="start_date" value="<?= e($v['start_date']) ?>"></label><label>Đến ngày<input type="date" required name="end_date" value="<?= e($v['end_date']) ?>"></label><fieldset><legend>Buổi</legend><div class="tv3-half-choices"><?php foreach(TV3_HALF as $k=>$label): ?><label><input type="radio" name="half_day" value="<?= $k ?>" <?= (string)$k===(string)$v['half_day']?'checked':'' ?>><?= e($label) ?></label><?php endforeach; ?></div></fieldset><p>Số ngày nghỉ dự kiến: <strong id="tv3-days">—</strong> (server kiểm tra lại)</p><label>Lý do<textarea name="reason" required maxlength="500" rows="4"><?= e($v['reason']) ?></textarea></label><div class="tv3-actions"><a class="button button-light" href="<?= e(url('employee/leaves')) ?>">Quay lại</a><button class="button button-primary">Xác nhận</button></div></form>
+<?php endif; ?></section><?php require ROOT.'/app/views/tv3/end.php'; ?>

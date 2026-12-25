@@ -1,30 +1,3 @@
-<?php
-$pageTitle = 'Nghỉ phép';
-$statusNames = ['pending' => 'Chờ duyệt', 'approved' => 'Đã duyệt', 'rejected' => 'Từ chối', 'cancelled' => 'Đã hủy'];
-$typeNames = ['annual' => 'Nghỉ năm', 'sick' => 'Nghỉ ốm', 'unpaid' => 'Không lương', 'other' => 'Khác'];
-?>
-<section class="card">
-    <div class="card-heading"><div><h2>Đơn nghỉ phép của tôi</h2><p class="muted">Quỹ phép năm <?= e(date('Y')) ?>: <?= e(number_format($annualQuota, 1, ',', '.')) ?> ngày · đã duyệt/chờ duyệt <?= e(number_format($annualReserved, 1, ',', '.')) ?> ngày · còn <?= e(number_format($annualRemaining, 1, ',', '.')) ?> ngày.</p></div></div>
-    <?php if ($success): ?><div class="notice notice-success"><?= e($success) ?></div><?php endif; ?>
-    <div class="table-wrap"><table>
-        <thead><tr><th>Loại</th><th>Thời gian</th><th>Số ngày</th><th>Lý do</th><th>Trạng thái</th><th></th></tr></thead>
-        <tbody>
-        <?php foreach ($leaves as $leave): ?>
-            <tr>
-                <td><?= e($typeNames[$leave['leave_type']] ?? $leave['leave_type']) ?></td>
-                <td><?= e(displayDate($leave['start_date'])) ?> – <?= e(displayDate($leave['end_date'])) ?></td>
-                <td><?= e((string) $leave['days']) ?></td>
-                <td><?= e($leave['reason']) ?><?= $leave['review_note'] ? '<span class="subline">'.e($leave['review_note']).'</span>' : '' ?></td>
-                <td><?= e($statusNames[$leave['status']] ?? $leave['status']) ?></td>
-                <td><?php if ($leave['status'] === 'pending'): ?>
-                    <form method="post" action="<?= e(url('employee/leaves')) ?>">
-                        <?= csrfField() ?><input type="hidden" name="operation" value="cancel"><input type="hidden" name="id" value="<?= (int) $leave['id'] ?>">
-                        <button class="button button-light button-small">Hủy đơn</button>
-                    </form>
-                <?php endif; ?></td>
-            </tr>
-        <?php endforeach; ?>
-        <?php if (!$leaves): ?><tr><td class="empty-cell" colspan="6">Bạn chưa gửi đơn nghỉ phép.</td></tr><?php endif; ?>
-        </tbody>
-    </table></div>
-</section>
+<?php require ROOT.'/app/views/tv3/start.php'; ?>
+<section class="card"><h2>Nghỉ phép &gt; Đơn của tôi</h2><form method="get" class="tv3-filters"><input type="hidden" name="action" value="employee/leaves"><label>Năm<select name="year"><?php for($y=(int)date('Y');$y>=$firstYear;$y--): ?><option value="<?= $y ?>" <?= $year===$y?'selected':'' ?>><?= $y ?></option><?php endfor; ?></select></label><button class="button button-light">Xem</button><a class="button button-primary" href="<?= e(tv3Url('employee/leaves',['mode'=>'create'])) ?>">Tạo đơn</a></form>
+<div class="tv3-stats"><?php foreach(['quota'=>'Phép năm','used'=>'Đã dùng','pending'=>'Chờ duyệt','remaining'=>'Còn lại'] as $key=>$label): ?><div class="tv3-stat"><?= e($label) ?><strong><?= e(tv3Num($balance[$key])) ?> ngày</strong></div><?php endforeach; ?></div><div class="tv3-scroll"><table><thead><tr><?php foreach(['Ngày gửi','Loại nghỉ','Thời gian','Số ngày','Lý do','Trạng thái','Người duyệt / ngày duyệt','Thao tác'] as $h): ?><th><?= e($h) ?></th><?php endforeach; ?></tr></thead><tbody><?php foreach($leaves as $l): ?><tr><td><?= e(displayDate($l['created_at'])) ?></td><td><?= e(TV3_TYPES[$l['leave_type']]) ?></td><td><?= e(tv3Period($l)) ?></td><td><?= e(tv3Num((float)$l['days'])) ?></td><td><?= e($l['reason']) ?></td><td><span class="tv3-status tv3-<?= e($l['status']) ?>"><?= e(TV3_STATUS[$l['status']]) ?></span><?php if($l['review_note']): ?><br><?= e($l['review_note']) ?><?php endif; ?></td><td><?= e($l['reviewer']??'—') ?><br><?= e(displayDate($l['reviewed_at'])) ?></td><td><?php if($l['status']==='pending'||($l['status']==='approved'&&$l['start_date']>$today)): ?><form method="post" data-tv3-ajax data-confirm="Bạn có chắc muốn hủy đơn nghỉ này?" action="<?= e(tv3Url('employee/leaves',['year'=>$year])) ?>"><?= csrfField() ?><input type="hidden" name="operation" value="cancel"><input type="hidden" name="id" value="<?= (int)$l['id'] ?>"><button class="button button-light">Hủy đơn</button></form><?php else: ?>—<?php endif; ?></td></tr><?php endforeach; ?><?php if(!$leaves): ?><tr><td colspan="8">Chưa có đơn nghỉ phép trong năm này.</td></tr><?php endif; ?></tbody></table></div></section><?php require ROOT.'/app/views/tv3/end.php'; ?>
