@@ -77,7 +77,7 @@ Trạng thái dưới đây dựa trên code hiện có, không dựa riêng và
 
 | Hạng mục | Trạng thái | Đối chiếu code |
 |---|---|---|
-| Chấm công nhân viên/Home (No14) | Đã có | Trang chủ có khối chấm công nhanh dùng chung luồng check-in/check-out với trang Chấm công, đồng hồ theo giờ server và cấu hình ca làm; trang Chấm công có lịch sử tháng và tổng hợp. Check-in/check-out dùng giờ server, ghi IP, tính muộn/về sớm và phút làm thực sau khi trừ đúng phần giao nghỉ trưa. |
+| Chấm công nhân viên/Home (No14) | Đã có ở trang Chấm công | Check-in/check-out dùng giờ server, ghi IP, tính muộn/về sớm và phút làm thực sau khi trừ đúng phần giao nghỉ trưa; có lịch sử tháng và tổng hợp. Chưa thêm khối chấm công nhanh vào trang chủ. |
 | Bảng công HR (No11) | Đã có | Bảng ngày theo tháng, lọc phòng ban/từ khóa, phân trang, ngày không có công, tổng hợp, xem IP, sửa/tạo bản ghi có lý do và lưu audit; tính phút và xuất CSV UTF-8 có chống công thức. |
 | Tạo đơn nghỉ (No16) | Đã có | Nhập/xác nhận/gửi, tính ngày làm, chọn buổi nửa ngày, kiểm tra trùng/quỹ phép và kiểm tra lại trước khi lưu. Ngày nghỉ phải nằm trong thời gian làm việc; đơn không vắt qua năm và cho phép nghỉ bù tối đa 7 ngày. Chưa có lịch ngày lễ/ngày nghỉ riêng. |
 | Đơn của tôi (No15) | Đã có | Lọc theo năm, hiển thị quỹ phép đã dùng/chờ/còn, người duyệt/lý do; hủy đơn chờ duyệt hoặc đơn đã duyệt trong tương lai. |
@@ -93,18 +93,17 @@ Các quyết định này phản ánh schema tương thích hiện tại; không
 - Dùng `companies.lunch_start`, `lunch_end`, `late_grace_minutes` và `working_days`; phút làm việc được tính bằng cách trừ đúng thời gian giao giữa giờ làm và nghỉ trưa, không trừ `break_minutes` thêm lần nữa.
 - Thông tin No11/No14 thêm vào `attendances`: IP, phút muộn/sớm/làm việc và audit sửa. Migration backfill phút theo cấu hình hiện tại; không có lịch sử cấu hình công ty để tái tạo lịch cũ.
 - Dùng `reviewed_at`/`review_note`; `review_note` là lý do từ chối, `reviewed_at` là thời điểm xử lý; `approved_by` lưu HR xử lý. Nửa ngày dùng `half_day` (0=cả ngày, 1=sáng, 2=chiều); quỹ riêng nhân viên `leave_days_per_year` NULL thì kế thừa cấu hình công ty.
-- Các thay đổi nghỉ phép và chấm công dùng transaction/khóa hàng nhân viên để tránh ghi đồng thời; thao tác gửi email thực hiện sau khi dữ liệu đã commit. Chưa có lịch ngày lễ hoặc lưu cấu hình làm việc theo lịch sử.
-- Nhân viên và đơn nghỉ được truy vấn theo `company_id` lấy từ phiên đăng nhập; việc khóa HR làm phiên nhân viên mất hiệu lực ở yêu cầu tiếp theo qua kiểm tra tài khoản trong `currentAccount()`. Trình duyệt đang mở không thể bị ngắt giữa chừng nếu không gửi yêu cầu mới.
+- Các thay đổi nghỉ phép và chấm công dùng transaction/khóa hàng nhân viên để tránh ghi đồng thời; thao tác gửi email thực hiện sau khi dữ liệu đã commit. Chưa có lịch ngày lễ, lưu cấu hình làm việc theo lịch sử hoặc khối chấm công nhanh ở Home.
 
 
 ## Kiểm thử và vận hành
 
+Các kiểm tra đơn vị cho phép nghỉ, phút chấm công và ký hiệu bảng công: `php tests/tv3_unit.php`. Tích hợp runtime với MySQL cần chạy migration trên DB đã sao lưu và kiểm thử các luồng bằng tài khoản HR/nhân viên.
+
+
 
 chạy SQL (file Schema.sql) sau đó chạy localhost: 
 http://localhost/Team10_No5_final/hrm_saas/web
-
-
-có thể chạy folder "demo_test" trong database để có dữ liệu sẵn cho tiện
 
 
 
