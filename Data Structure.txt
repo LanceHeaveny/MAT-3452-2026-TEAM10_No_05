@@ -1,0 +1,102 @@
+hrm_saas/
+├── .env
+├── .env.example
+├── .gitignore
+├── composer.json
+├── README.md
+├── app/
+│   ├── common/
+│   │   ├── auth.php
+│   │   ├── db.php
+│   │   ├── define.php
+│   │   ├── helper.php
+│   │   └── mail.php
+│   ├── controllers/
+│   │   ├── admin/
+│   │   │   ├── home.php
+│   │   │   └── users.php
+│   │   ├── auth/
+│   │   │   ├── activate.php
+│   │   │   ├── forgot_password.php
+│   │   │   ├── login.php
+│   │   │   ├── register.php
+│   │   │   └── set_password.php
+│   │   ├── employee/
+│   │   │   ├── attendance.php
+│   │   │   ├── home.php
+│   │   │   ├── leaves.php
+│   │   │   └── profile.php
+│   │   └── hr/
+│   │       ├── attendances.php
+│   │       ├── company.php
+│   │       ├── departments.php
+│   │       ├── employees.php
+│   │       ├── home.php
+│   │       ├── leaves.php
+│   │       └── profile.php
+│   ├── services/
+│   │   └── attendance_leave.php
+│   └── views/
+│       ├── admin/
+│       │   ├── home.php
+│       │   └── users.php
+│       ├── attendance_leave/
+│       │   ├── end.php
+│       │   └── start.php
+│       ├── auth/
+│       │   ├── activate.php
+│       │   ├── forgot_password.php
+│       │   ├── login.php
+│       │   ├── register_confirm.php
+│       │   ├── register_done.php
+│       │   ├── register_input.php
+│       │   └── set_password.php
+│       ├── employee/
+│       │   ├── attendance.php
+│       │   ├── home.php
+│       │   ├── leave_create.php
+│       │   ├── leave_list.php
+│       │   └── profile.php
+│       ├── hr/
+│       │   ├── attendance_month.php
+│       │   ├── company.php
+│       │   ├── departments.php
+│       │   ├── employee_add.php
+│       │   ├── employee_confirm.php
+│       │   ├── employee_edit.php
+│       │   ├── employee_list.php
+│       │   ├── employee_org.php
+│       │   ├── employee_profile.php
+│       │   ├── home.php
+│       │   ├── leave_approve.php
+│       │   └── profile.php
+│       └── layouts/
+│           ├── footer.php
+│           ├── guest_header.php
+│           ├── head.php
+│           ├── header.php
+│           └── welcome.php
+├── batch/
+│   └── cleanup_unverified.php
+├── database/
+│   ├── install.php
+│   ├── schema.sql
+│   ├── seed.sql
+│   └── demo_test/
+│       ├── import_demo.sql
+│       └── update_demo_employee_passwords.sql
+├── storage/
+│   └── mail.log
+└── web/
+    ├── assets/
+    │   ├── css/
+    │   │   ├── style.css
+    │   │   └── tv3.css
+    │   ├── img/
+    │   │   └── default_avatar.png
+    │   └── js/
+    │       ├── app.js
+    │       └── tv3.js
+    └── avatar/
+        ├── .gitignore
+        └── ebe955a457e26381359d10c094976029.jpg
