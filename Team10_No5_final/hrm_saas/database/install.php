@@ -11,7 +11,27 @@ function statements(string $file): array
 {
     $source = file_get_contents(__DIR__.'/'.$file);
     if ($source === false) throw new RuntimeException($file);
-    return array_filter(array_map('trim', explode(';', $source)));
+    $delimiter = ';';
+    $buffer = '';
+    $statements = [];
+
+    foreach (preg_split('/\R/', $source) as $line) {
+        if (preg_match('/^\s*DELIMITER\s+(\S+)\s*$/i', $line, $match)) {
+            $delimiter = $match[1];
+            continue;
+        }
+
+        $buffer .= $line."\n";
+        while (($position = strpos($buffer, $delimiter)) !== false) {
+            $statement = trim(substr($buffer, 0, $position));
+            if ($statement !== '') $statements[] = $statement;
+            $buffer = substr($buffer, $position + strlen($delimiter));
+        }
+    }
+
+    $remainder = trim($buffer);
+    if ($remainder !== '') $statements[] = $remainder;
+    return $statements;
 }
 foreach (statements('schema.sql') as $sql) $conn->exec($sql);
 function newPassword(string $label): string
