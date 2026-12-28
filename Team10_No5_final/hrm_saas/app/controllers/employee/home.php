@@ -1,6 +1,4 @@
 <?php
-require_once dirname(__DIR__,2).'/services/attendance_leave.php';
-
 $title = 'Trang chủ';
 
 if (!isset($me['role']) || $me['role'] !== 'employee') {
@@ -10,11 +8,6 @@ if (!isset($me['role']) || $me['role'] !== 'employee') {
 
 $companyId = companyId();
 $employeeId = employeeId();
-$company = tv3Company($companyId);
-$employee = tv3Employee($companyId, $employeeId);
-$today = date('Y-m-d');
-$serverTime = date(DATE_ATOM);
-$todayWorking = tv3Working($today, $company);
 $profile = one(
     'SELECT e.id,
             COALESCE(e.employee_code,e.code) employee_code,
@@ -34,27 +27,23 @@ if (!$profile) {
 }
 
 $todayAttendance = one(
-    'SELECT check_in,check_out,late_minutes,work_minutes FROM attendances
-     WHERE company_id=? AND employee_id=? AND work_date=?
+    'SELECT check_in,check_out FROM attendances
+     WHERE company_id=? AND employee_id=? AND work_date=CURRENT_DATE
      LIMIT 1',
-    [$companyId, $employeeId, $today]
-);
-$todayLeaves = many(
-    "SELECT leave_type,half_day FROM leaves
-     WHERE company_id=? AND employee_id=? AND status='approved' AND start_date<=? AND end_date>=?",
-    [$companyId, $employeeId, $today, $today]
+    [$companyId, $employeeId]
 );
 $pendingLeaves = one(
     'SELECT COUNT(*) total FROM leaves
      WHERE company_id=? AND employee_id=? AND status=?',
     [$companyId, $employeeId, 'pending']
 );
-$balance = tv3Balance(
-    $companyId,
-    $employeeId,
-    (int) date('Y'),
-    tv3Quota($employee, $company)
-);
+
+$attendanceText = 'Chưa chấm công';
+if ($todayAttendance) {
+    $attendanceText = $todayAttendance['check_out']
+        ? 'Đã hoàn thành ngày làm việc'
+        : 'Đã chấm công vào';
+}
 
 $statusLabels = [
     'probation' => 'Thử việc',
@@ -68,6 +57,7 @@ $cards = [
     'Phòng ban' => $profile['department'] ?? 'Chưa phân phòng',
     'Chức danh' => $profile['job_title'] ?: 'Chưa cập nhật',
     'Tình trạng làm việc' => $statusLabels[$profile['employment_status']] ?? 'Không xác định',
+    'Chấm công hôm nay' => $attendanceText,
     'Đơn nghỉ chờ duyệt' => (string) ((int) ($pendingLeaves['total'] ?? 0)),
 ];
 
