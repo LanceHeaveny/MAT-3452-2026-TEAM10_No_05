@@ -1,0 +1,69 @@
++-----------------------+
+|        ADMINS         |  (Độc lập - không có FK)
++-----------------------+
+| PK id                 |
+| UK email              |
+|    name, password_hash|
+|    status             |
++-----------------------+
+
+
++---------------------------------+         1 : 0..1         +--------------------------------+
+|            COMPANIES            |--------------------------|             USERS              |
++---------------------------------+       (HR account)       +--------------------------------+
+| PK id                           |   COMPANIES.id = USERS.    | PK id                          |
+| UK code                         |         company_id         | FK,UK company_id               |
+|    name, work_start, work_end   |                            | UK email                       |
+|    lunch_start, lunch_end       |                            |    name, password_hash, status |
+|    annual_leave_days            |                            |    reset_requested             |
+|    working_days                 |                            +--------------------------------+
++---------------------------------+
+       |                  |
+       | 1 : N            | 1 : N (tenant isolation)
+       |                  |
+       v                  v
++-----------------------+   +---------------------------------------------+
+|      DEPARTMENTS      |<--|                  EMPLOYEES                  |
++-----------------------+   |---------------------------------------------|
+| PK id                 |   | PK id                                       |
+| FK company_id         |   | FK company_id                               |
+| FK parent_id (0..1)   |   | FK department_id (0..1)                     |
+| FK manager_id (0..1)  |   | FK manager_id (0..1)                        |
++-----------------------+   |    employee_code, work_email                |
+  ^   |                     |    employment_status, hire_date             |
+  |   | 1 : 0..1 (cha/con)  |    resignation_date, leave_days_per_year    |
+  +---+                     +---------------------------------------------+
+       ^     \                 |            |            |            |
+       |      \ 1 : N          | 1 : N      | 1 : N      | 1 : N      | N : M (qua bảng nối)
+       |       \ (assigns)     |            |            |            |
+       +--------+--------------+            |            |            |
+         (department manager:               |            |            |
+          EMPLOYEES.id = DEPARTMENTS.       |            |            |
+          manager_id)                       |            |            |
+       ^                                    |            |            |
+       | 1 : 0..1 (manages)                |            |            |
+       +------------------------------------+            |            |
+                                            |            |            |
+         +----------------------------------+            |            |
+         |                                               |            |
+         v                                               v            v
++----------------------------------+  +----------------------------------+  +-----------------------+
+|     EMPLOYEE_STATUS_HISTORY      |  |           ATTENDANCES            |  |        LEAVES         |
++----------------------------------+  +----------------------------------+  +-----------------------+
+| PK id                            |  | PK id                            |  | PK id                 |
+| FK (company_id, employee_id)     |  | FK (company_id, employee_id)     |  | FK (company_id,       |
+|    previous_status, new_status   |  | UK (company_id, employee_id,     |  |     employee_id)      |
+|    effective_date                |  |     work_date)                   |  |    leave_type         |
++----------------------------------+  |    check_in, check_out           |  |    start_date,        |
+                                      |    late_minutes, early_minutes   |  |    end_date, days     |
+                                      |    work_minutes                  |  |    status             |
+                                      |    (edited_by: không FK DB)      |  |    (approved_by:      |
+                                      +----------------------------------+  |     không FK DB)      |
+                                                                            +-----------------------+
+
++-----------------------+         N : M         +-----------------------+
+|       EMPLOYEES       |-----------------------|        SKILLS         |
++-----------------------+   EMPLOYEE_SKILLS     +-----------------------+
+                            | PK,FK employee_id | | PK id                 |
+                            | PK,FK skill_id    | | UK name               |
+                            +-------------------+ +-----------------------+
